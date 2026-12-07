@@ -6,6 +6,7 @@ import 'package:timezone/data/latest_all.dart' as tz_data;
 import 'package:timezone/timezone.dart' as tz;
 
 import '../models/task.dart';
+import 'nudges.dart';
 import '../theme/health.dart';
 
 /// Contractul folosit de [TaskStore]; permite înlocuirea în teste.
@@ -16,7 +17,7 @@ abstract interface class TaskNotifier {
 }
 
 /// Programează și anulează notificările locale pentru sarcini.
-class NotificationService implements TaskNotifier {
+class NotificationService implements TaskNotifier, EngagementNotifier {
   NotificationService._();
   static final NotificationService instance = NotificationService._();
 
@@ -25,6 +26,8 @@ class NotificationService implements TaskNotifier {
 
   static const _channelId = 'task_reminders';
   static const _channelName = 'Task reminders';
+  static const _coachChannelId = 'companion_nudges';
+  static const _coachChannelName = 'Companion check-ins';
 
   Future<void> init() async {
     tz_data.initializeTimeZones();
@@ -91,12 +94,47 @@ class NotificationService implements TaskNotifier {
   @override
   Future<void> cancel(int id) => _plugin.cancel(id: id);
 
-  /// Reface toate programările (ex. la pornirea aplicației).
+  /// Reface programările sarcinilor (ex. la pornirea aplicației). Nu atinge
+  /// notificările de implicare (ID-uri de la [NudgePlanner.baseId] în sus).
   @override
   Future<void> resync(Iterable<Task> tasks) async {
-    await _plugin.cancelAll();
+    for (final p in await _plugin.pendingNotificationRequests()) {
+      if (p.id < NudgePlanner.baseId) await _plugin.cancel(id: p.id);
+    }
     for (final task in tasks) {
       await schedule(task);
+    }
+  }
+
+  /// Înlocuiește notificările de implicare (check-in, proteine, recenzie).
+  @override
+  Future<void> replaceEngagement(List<Nudge> nudges) async {
+    for (final p in await _plugin.pendingNotificationRequests()) {
+      if (p.id >= NudgePlanner.baseId) await _plugin.cancel(id: p.id);
+    }
+    for (final n in nudges) {
+      await _plugin.zonedSchedule(
+        id: n.id,
+        title: n.title,
+        body: n.body,
+        scheduledDate: tz.TZDateTime.from(n.when, tz.local),
+        androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+        notificationDetails: const NotificationDetails(
+          android: AndroidNotificationDetails(
+            _coachChannelId,
+            _coachChannelName,
+            channelDescription:
+                'Daily check-ins, personal tips and your weekly review',
+            importance: Importance.defaultImportance,
+            priority: Priority.defaultPriority,
+          ),
+          iOS: DarwinNotificationDetails(
+            presentAlert: true,
+            presentBanner: true,
+            presentSound: true,
+          ),
+        ),
+      );
     }
   }
 }

@@ -17,6 +17,12 @@ abstract final class HealthColors {
     darkColor: Color(0xFF4C8FDB),
   );
 
+  /// Verde-albăstrui: activitate, mese.
+  static const teal = CupertinoDynamicColor.withBrightness(
+    color: Color(0xFF0E7C7B),
+    darkColor: Color(0xFF2BB3A8),
+  );
+
   static const navy = Color(0xFF0B2545);
   static const heartTop = Color(0xFFD7263D);
   static const heartBottom = Color(0xFF8E1328);
@@ -60,10 +66,7 @@ extension TaskCategoryStyle on TaskCategory {
   CupertinoDynamicColor get color => switch (this) {
     TaskCategory.medication => HealthColors.crimson,
     TaskCategory.hydration => HealthColors.medicalBlue,
-    TaskCategory.activity => const CupertinoDynamicColor.withBrightness(
-      color: Color(0xFF0E7C7B),
-      darkColor: Color(0xFF2BB3A8),
-    ),
+    TaskCategory.activity => HealthColors.teal,
     TaskCategory.sleep => const CupertinoDynamicColor.withBrightness(
       color: Color(0xFF3D3B8E),
       darkColor: Color(0xFF8B88E8),

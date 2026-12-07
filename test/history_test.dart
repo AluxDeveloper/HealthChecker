@@ -208,6 +208,13 @@ void main() {
     await tester.pumpWidget(SarciniApp(store: store, showSplash: false));
     await tester.runAsync(store.load);
     await tester.pumpAndSettle();
+    await tester.tap(
+      find.descendant(
+        of: find.byType(CupertinoTabBar),
+        matching: find.text('Tasks'),
+      ),
+    );
+    await tester.pumpAndSettle();
 
     await tester.runAsync(() => store.remove(store.pending.single));
     await tester.pumpAndSettle();
@@ -226,7 +233,13 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('History is empty'), findsOneWidget);
 
-    await tester.tap(find.text('Tasks'));
+    // înapoi din istoric (butonul „Tasks” din bara de navigare)
+    await tester.tap(
+      find.descendant(
+        of: find.byType(CupertinoNavigationBar),
+        matching: find.text('Tasks'),
+      ),
+    );
     await tester.pumpAndSettle();
     expect(find.text('Vitamina D'), findsOneWidget);
   });

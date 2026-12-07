@@ -5,7 +5,10 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sarcini/main.dart';
 import 'package:sarcini/models/task.dart';
+import 'package:sarcini/services/journey_store.dart';
 import 'package:sarcini/services/notification_service.dart';
+import 'package:sarcini/services/plan_store.dart';
+import 'package:sarcini/services/settings_store.dart';
 import 'package:sarcini/services/task_store.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -53,6 +56,9 @@ Future<void> loadFonts() async {
 void main() {
   late FakeNotifier notifier;
   late TaskStore store;
+  late SettingsStore settings;
+  late PlanStore plan;
+  late JourneyStore journey;
 
   setUpAll(loadFonts);
 
@@ -60,8 +66,26 @@ void main() {
     SharedPreferences.setMockInitialValues({});
     notifier = FakeNotifier();
     store = TaskStore(notifier: notifier);
+    settings = SettingsStore();
+    plan = PlanStore();
+    journey = JourneyStore(tasks: store, plan: plan, settings: settings);
   });
 
+  Widget app({bool splash = false}) => SarciniApp(
+    store: store,
+    settings: settings,
+    plan: plan,
+    journey: journey,
+    showSplash: splash,
+  );
+
+  Future<void> loadAll(WidgetTester tester) => tester.runAsync(() async {
+    await plan.load();
+    await journey.load();
+    await store.load();
+  });
+
+  /// Deschide aplicația direct pe tabul „Tasks”.
   Future<void> pumpApp(WidgetTester tester) async {
     tester.view.physicalSize = const Size(1179, 2556); // iPhone 15/16
     tester.view.devicePixelRatio = 3;
@@ -70,8 +94,15 @@ void main() {
     tester.platformDispatcher.accessibilityFeaturesTestValue =
         const FakeAccessibilityFeatures(disableAnimations: true);
     addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
-    await tester.pumpWidget(SarciniApp(store: store, showSplash: false));
-    await tester.runAsync(store.load);
+    await tester.pumpWidget(app());
+    await loadAll(tester);
+    await tester.pumpAndSettle();
+    await tester.tap(
+      find.descendant(
+        of: find.byType(CupertinoTabBar),
+        matching: find.text('Tasks'),
+      ),
+    );
     await tester.pumpAndSettle();
   }
 
@@ -198,15 +229,18 @@ void main() {
     expect(find.text('Medication'), findsOneWidget);
   });
 
-  testWidgets('intro-ul cu inima duce la lista de sarcini', (tester) async {
-    await tester.pumpWidget(SarciniApp(store: store));
-    await tester.runAsync(store.load);
+  testWidgets('intro-ul cu inima duce la ecranul Today', (tester) async {
+    tester.platformDispatcher.accessibilityFeaturesTestValue =
+        const FakeAccessibilityFeatures(disableAnimations: true);
+    addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
+    await tester.pumpWidget(app(splash: true));
+    await loadAll(tester);
     await tester.pump(const Duration(milliseconds: 900));
     expect(find.text('Take care of yourself, on time.'), findsOneWidget);
     await tester.pump(const Duration(seconds: 3));
     await tester.pump(const Duration(seconds: 1));
     expect(find.text('Take care of yourself, on time.'), findsNothing);
-    expect(find.text('New task'), findsOneWidget);
+    expect(find.text('Daily check-in'), findsOneWidget);
     // oprește animațiile continue înainte de final
     await tester.pumpWidget(const SizedBox());
   });

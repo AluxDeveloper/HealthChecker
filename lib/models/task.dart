@@ -150,7 +150,8 @@ class Task {
   static TaskCategory categoryFromName(String? name) =>
       TaskCategory.values.asNameMap()[name] ?? TaskCategory.general;
 
-  /// ID pozitiv pe 31 de biți (limita pentru ID-urile de notificare Android).
+  /// ID pozitiv sub 2 miliarde (limita Android e 2^31; ID-urile de peste
+  /// 2,1 miliarde sunt rezervate notificărilor avatarului).
   static int newId() =>
-      DateTime.now().microsecondsSinceEpoch.remainder(0x7fffffff);
+      DateTime.now().microsecondsSinceEpoch.remainder(2000000000);
 }

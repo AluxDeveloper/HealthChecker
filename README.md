@@ -53,10 +53,55 @@ Simulator from the source code (see [Run from source](#-run-from-source)).
   automatically; there is nothing to sign up for.
 - **Works offline.** Everything is stored on the phone first and synced when
   the internet is back.
-- **Light and dark mode**, following your phone's setting.
+- **Light and dark mode**: follow the phone, or pick Light or Dark in Settings.
+
+### Vita, your assistant
+
+- **A calm presence, not a cartoon.** On the *Today* tab, Vita is a softly
+  glowing sphere drawn in code. It breathes slowly and shifts colour with the
+  state of your day (steady, focused, supportive, accomplished, resting,
+  attentive, open).
+- **It never speaks out loud.** One short suggestion (at most ~90 characters)
+  appears next to it, word by word. Tap the sphere for the next one.
+- **Suggestions come from your real day**: a milestone reached, everything
+  done, a few quiet days, late at night, no check-in yet, protein still low, a
+  meal coming up, tasks left.
+- **Balance score (0–100)** inside the sphere: plan completion, how you feel
+  and protein, combined. It appears after the first check-in or ticked item.
+- **One-minute reset**: hold the sphere for guided breathing (4 · 4 · 6). The
+  sphere grows and shrinks with your breath, with a light tap on each phase.
+- Rename it in **Settings → Assistant**.
+
+### Meals and the automatic shopping list
+
+- **7-day meal plan** from a built-in library of 19 healthy recipes, with
+  calories, protein and cooking time. **Auto-plan** fills the empty slots with
+  variety and follows your weekly focus (e.g. high-protein meals).
+- **The shopping list builds itself**: ingredients from the plan are added up,
+  multiplied by servings, grouped by aisle (vegetables, dairy, …), and whatever
+  you already have in the **pantry** is subtracted. Tick items in the shop,
+  then “Done shopping” puts them in the pantry. Copy the list to send it.
+
+### Daily loop
+
+- **Your day as an arc**: the day drawn as the sun’s path from 06:00 to
+  midnight, with every meal and task as a point on it and the current time
+  marked. Below it, the day’s timeline, where you tick things off.
+- **Daily check-in** on a five-step scale (Rough to Great), energy and a note.
+  Vita reacts while you choose.
+- **Consistency, streaks and 10 milestones**, a 14-day balance trend, a
+  12-week activity map and a mood chart on the *Progress* tab.
+- **Personal notifications**, built from your plan: “Your 4-day streak is
+  waiting”, “Had your protein today? Tonight’s salmon adds 38 g”, “Dinner takes
+  35 min, start soon”. Times and types are set in Settings.
+- **Weekly review** as a sequence of full-screen pages: active days, numbers, best day, mood
+  trend, what worked, what to adjust, and next week’s focus. It also spots
+  patterns, e.g. whether your mood is higher on days you follow the plan.
 
 ## 🔒 Your data
 
+- The meal plan, pantry, check-ins, streaks and settings are stored **only on
+  your phone** (not in the cloud yet).
 - On first launch the app creates an **anonymous account** for your phone. No
   name, email or phone number is asked or stored.
 - Your tasks are stored on your phone and in a cloud database
@@ -140,14 +185,26 @@ Never put the *secret* key or the database password in the app.
 
 ```
 lib/
-├── main.dart                     app start, Supabase setup
-├── models/task.dart              a task, its history and 3-day expiry rules
+├── main.dart                     app start, Supabase setup, theme
+├── models/                       task, meal plan, recipes, settings, day log
+├── data/recipes.dart             the recipe library
+├── companion/
+│   ├── orb.dart                  Vita: the breathing sphere and its states
+│   ├── companion_text.dart       the suggestion shown next to it
+│   ├── brain.dart                which mood and tip, from real events
+│   └── persona.dart              personality (+ system prompt for an AI later)
 ├── services/
 │   ├── task_store.dart           task list, local saving, sync, cleanup
 │   ├── supabase_task_remote.dart cloud sync through the Supabase API
+│   ├── plan_store.dart           meal plan, pantry, shopping state
+│   ├── shopping_list.dart        adds up, groups and subtracts the pantry
+│   ├── journey_store.dart        check-ins, streaks, milestones
+│   ├── nudges.dart               personal notifications for the next 7 days
+│   ├── settings_store.dart       settings
 │   └── notification_service.dart scheduled reminders
-├── screens/                      intro, task list, editor, history
-├── widgets/                      task card, Today summary, beating heart
+├── screens/                      Today, Tasks, Meals, Progress, Settings,
+│                                 weekly review, breathing, pantry, history
+├── widgets/                      day arc, cards, bars, charts
 └── theme/                        colours, categories, date formatting
 database/schema.sql               Supabase database: table, rules, cleanup
 test/                             widget and logic tests
