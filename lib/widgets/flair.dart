@@ -30,13 +30,6 @@ class AppCard extends StatelessWidget {
             : null,
         gradient: gradient,
         borderRadius: BorderRadius.circular(20),
-        boxShadow: [
-          BoxShadow(
-            color: const Color(0xFF000000).withValues(alpha: 0.05),
-            blurRadius: 14,
-            offset: const Offset(0, 6),
-          ),
-        ],
       ),
       child: child,
     );
@@ -286,7 +279,14 @@ class MoodChart extends StatelessWidget {
         curve: Curves.easeInOutCubic,
         builder: (context, v, _) => CustomPaint(
           size: Size.infinite,
-          painter: _MoodPainter(moods, labels, color, text, v),
+          painter: _MoodPainter(
+            moods,
+            labels,
+            color,
+            text,
+            v,
+            CupertinoTheme.of(context).textTheme.textStyle.fontFamily,
+          ),
         ),
       ),
     );
@@ -294,13 +294,21 @@ class MoodChart extends StatelessWidget {
 }
 
 class _MoodPainter extends CustomPainter {
-  _MoodPainter(this.moods, this.labels, this.color, this.text, this.progress);
+  _MoodPainter(
+    this.moods,
+    this.labels,
+    this.color,
+    this.text,
+    this.progress,
+    this.font,
+  );
 
   final List<int?> moods;
   final List<String> labels;
   final Color color;
   final Color text;
   final double progress;
+  final String? font;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -328,6 +336,7 @@ class _MoodPainter extends CustomPainter {
         text: TextSpan(
           text: labels[i],
           style: TextStyle(
+            fontFamily: font,
             fontSize: 11,
             color: text,
             fontWeight: FontWeight.w500,

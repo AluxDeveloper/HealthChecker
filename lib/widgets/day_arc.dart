@@ -46,6 +46,7 @@ class DayArc extends StatelessWidget {
       context,
     );
     final missed = CupertinoColors.systemGrey.resolveFrom(context);
+    final font = CupertinoTheme.of(context).textTheme.textStyle.fontFamily;
     return SizedBox(
       height: height,
       child: TweenAnimationBuilder<double>(
@@ -62,6 +63,7 @@ class DayArc extends StatelessWidget {
             label: label,
             card: card,
             missed: missed,
+            font: font,
             progress: v,
           ),
         ),
@@ -79,6 +81,7 @@ class _ArcPainter extends CustomPainter {
     required this.label,
     required this.card,
     required this.missed,
+    required this.font,
     required this.progress,
   });
 
@@ -89,6 +92,7 @@ class _ArcPainter extends CustomPainter {
   final Color label;
   final Color card;
   final Color missed;
+  final String? font;
   final double progress;
 
   @override
@@ -166,6 +170,7 @@ class _ArcPainter extends CustomPainter {
         text: TextSpan(
           text: h == 24 ? '00' : h.toString().padLeft(2, '0'),
           style: TextStyle(
+            fontFamily: font,
             fontSize: 11,
             fontWeight: FontWeight.w600,
             color: label,
