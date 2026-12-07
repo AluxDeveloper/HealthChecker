@@ -29,8 +29,16 @@ void main() {
     settings = SettingsStore(
       const AppSettings(userName: 'Ana', onboarded: true),
     );
-    plan = PlanStore();
-    journey = JourneyStore(tasks: tasks, plan: plan, settings: settings);
+    // Ora fixă (10:00 azi): replicile asistentului depind de oră.
+    final real = DateTime.now();
+    final morning = DateTime(real.year, real.month, real.day, 10);
+    plan = PlanStore(clock: () => morning);
+    journey = JourneyStore(
+      tasks: tasks,
+      plan: plan,
+      settings: settings,
+      clock: () => morning,
+    );
   });
 
   Future<void> pumpApp(WidgetTester tester, {bool motion = false}) async {
@@ -87,7 +95,7 @@ void main() {
     await pumpApp(tester);
     expect(find.text('Daily check-in'), findsOneWidget);
     expect(
-      find.textContaining('Ana. How are you feeling today?'),
+      find.textContaining('Good morning, Ana. How are you feeling today?'),
       findsWidgets,
     );
 
