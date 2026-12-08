@@ -101,62 +101,97 @@ SELECT DISTINCT ON (name) name || ', ' || unit || ', ' || aisle
 FROM diet_option_ingredients ORDER BY name;
 ```
 
-Lista canonică de pornire (aceeași ca în aplicație):
+Lista canonică de pornire (aceeași ca în aplicație, 85 de alimente, cu valori
+nutriționale în `lib/data/foods.dart`; folosește-le ca rețetele noi să intre
+corect în lista de cumpărături):
 
 - Apples, pcs, fruit
 - Avocado, pcs, fruit
 - Banana, pcs, fruit
+- Beef steak, g, protein
 - Bell pepper, pcs, vegetables
+- Black beans (canned), g, pantry
 - Broccoli, g, vegetables
 - Brown rice, g, grains
+- Buckwheat, g, grains
+- Butter, g, dairy
+- Cabbage, g, vegetables
 - Canned tomatoes, g, pantry
 - Carrots, pcs, vegetables
+- Cheddar, g, dairy
+- Chia seeds, g, pantry
 - Chicken breast, g, protein
 - Chickpeas (canned), g, pantry
+- Coconut milk (light), ml, pantry
 - Cod fillet, g, protein
+- Cornmeal, g, grains
 - Cottage cheese, g, dairy
+- Couscous, g, grains
+- Cream cheese (light), g, dairy
 - Cucumber, pcs, vegetables
+- Edamame, g, frozen
 - Eggs, pcs, dairy
 - Feta, g, dairy
+- Flour, g, pantry
 - Frozen berries, g, frozen
+- Frozen peas, g, frozen
 - Garlic, pcs, vegetables
+- Granola, g, grains
 - Greek yogurt, g, dairy
 - Green beans, g, frozen
+- Ham slices, g, protein
 - Honey, g, pantry
 - Hummus, g, dairy
 - Kidney beans (canned), g, pantry
 - Lean beef mince, g, protein
+- Lean beef, g, protein
 - Lemon, pcs, fruit
 - Milk, ml, dairy
 - Mixed salad leaves, g, vegetables
+- Mozzarella, g, dairy
+- Muesli, g, grains
+- Mushrooms, g, vegetables
 - Oats, g, grains
 - Olive oil, ml, spices
 - Onion, pcs, vegetables
 - Parmesan, g, dairy
 - Parsley, g, vegetables
 - Peanut butter, g, pantry
+- Pita bread, pcs, grains
+- Pork loin, g, protein
 - Potatoes, g, vegetables
 - Protein powder, g, pantry
 - Quinoa, g, grains
 - Red lentils, g, pantry
 - Red onion, pcs, vegetables
+- Rice cakes, pcs, grains
 - Romaine lettuce, pcs, vegetables
+- Rye bread, pcs, grains
 - Salmon fillet, g, protein
+- Shrimp, g, frozen
+- Skyr, g, dairy
+- Smoked salmon, g, protein
+- Sour cream, g, dairy
 - Soy sauce, ml, spices
 - Spinach, g, vegetables
+- Spring onion, pcs, vegetables
 - Sweet potato, pcs, vegetables
+- Sweetcorn (canned), g, pantry
 - Tofu, g, protein
 - Tomatoes, pcs, vegetables
 - Tuna (canned), g, pantry
 - Turkey breast slices, g, protein
+- Turkey breast, g, protein
 - Turkey mince, g, protein
 - Walnuts, g, pantry
+- White beans (canned), g, pantry
+- White rice, g, grains
 - Whole-grain bread, pcs, grains
 - Whole-wheat pasta, g, grains
 - Whole-wheat tortillas, pcs, grains
 - Zucchini, pcs, vegetables
 
-Condimente: Basil, Black pepper, Chili flakes, Cinnamon, Cumin, Dill, Garlic powder, Ginger, Oregano, Paprika, Salt.
+Condimente: Basil, Bay leaf, Black pepper, Chili flakes, Cinnamon, Cumin, Curry powder, Dill, Garlic powder, Ginger, Mustard, Oregano, Paprika, Salt, Sesame seeds, Thyme, Turmeric.
 
 ## 3. Formatul răspunsului (JSON Schema)
 

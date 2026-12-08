@@ -426,8 +426,9 @@ void main() {
         await tasks.toggleDone(tasks.pending.single);
         await Future<void>.delayed(Duration.zero);
         expect(journey.today.perfect, isTrue);
-        expect(journey.today.proteinEaten, 38);
-        expect(journey.today.kcalEaten, 520);
+        final salmon = Recipes.byId['salmon-broccoli']!;
+        expect(journey.today.proteinEaten, salmon.protein);
+        expect(journey.today.kcalEaten, salmon.kcal);
         expect(journey.unlocked.keys, containsAll([Achievement.perfectDay]));
         expect(journey.xp, greaterThan(50));
 

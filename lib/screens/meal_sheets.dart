@@ -12,6 +12,7 @@ import '../theme/health.dart';
 import '../widgets/flair.dart';
 import '../widgets/sheets.dart';
 import '../services/haptics.dart';
+import 'recipe_editor_screen.dart';
 
 String _dayTitle(DateTime day, DateTime today) {
   if (sameDay(day, today)) return 'today';
@@ -64,6 +65,38 @@ class _MealOptionsState extends State<_MealOptions> {
   bool _protein = false;
   bool _quick = false;
   bool _veggie = false;
+  bool _mine = false;
+  final _query = TextEditingController();
+
+  @override
+  void dispose() {
+    _query.dispose();
+    super.dispose();
+  }
+
+  List<MealOption> _options() => DietPlanner.alternatives(
+    slot: widget.slot,
+    day: widget.plan.mealsOn(widget.day),
+    prefs: widget.settings.value.diet,
+    targets: PlanStore.targetsOf(widget.settings.value),
+    recipes: Recipes.all,
+  );
+
+  /// Rețetă nouă, creată de aici: intră direct la masa aceasta.
+  Future<void> _createOwn() async {
+    final r = await openRecipeEditor(
+      context,
+      slot: widget.slot,
+      plan: widget.plan,
+    );
+    if (r == null || !mounted) return;
+    final o = _options().where((o) => o.recipe.id == r.id).firstOrNull;
+    if (o != null) {
+      await _choose(o);
+    } else {
+      setState(() {});
+    }
+  }
 
   bool _isVeggie(Recipe r) =>
       r.tags.contains('veggie') || r.tags.contains('vegan');
@@ -88,14 +121,22 @@ class _MealOptionsState extends State<_MealOptions> {
   Widget build(BuildContext context) {
     final s = widget.settings.value;
     final current = widget.plan.mealsOn(widget.day)[widget.slot];
-    var options = DietPlanner.alternatives(
-      slot: widget.slot,
-      day: widget.plan.mealsOn(widget.day),
-      prefs: s.diet,
-      targets: PlanStore.targetsOf(s),
-      recipes: Recipes.all,
-    );
+    var options = _options();
     final best = {for (final o in options.take(3)) o.recipe.id};
+    final hasMine = options.any((o) => o.recipe.custom);
+    final q = _query.text.trim().toLowerCase();
+    if (q.isNotEmpty) {
+      options = options
+          .where(
+            (o) =>
+                o.recipe.name.toLowerCase().contains(q) ||
+                o.recipe.ingredients.any(
+                  (i) => i.name.toLowerCase().contains(q),
+                ),
+          )
+          .toList();
+    }
+    if (_mine) options = options.where((o) => o.recipe.custom).toList();
     if (_protein) options = options.where((o) => o.recipe.highProtein).toList();
     if (_quick) options = options.where((o) => o.recipe.minutes <= 15).toList();
     if (_veggie) options = options.where((o) => _isVeggie(o.recipe)).toList();
@@ -205,12 +246,28 @@ class _MealOptionsState extends State<_MealOptions> {
                   ),
                 ),
               ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
+              child: CupertinoSearchTextField(
+                controller: _query,
+                placeholder: 'Search dishes or ingredients',
+                onChanged: (_) => setState(() {}),
+              ),
+            ),
             SizedBox(
               height: 48,
               child: ListView(
                 scrollDirection: Axis.horizontal,
                 padding: const EdgeInsets.fromLTRB(16, 10, 16, 4),
                 children: [
+                  if (hasMine) ...[
+                    FilterPill(
+                      label: 'My recipes',
+                      on: _mine,
+                      onTap: () => setState(() => _mine = !_mine),
+                    ),
+                    const SizedBox(width: 8),
+                  ],
                   FilterPill(
                     label: 'High protein',
                     on: _protein,
@@ -236,16 +293,28 @@ class _MealOptionsState extends State<_MealOptions> {
                   ? Center(
                       child: Padding(
                         padding: const EdgeInsets.all(30),
-                        child: Text(
-                          'No recipe matches these filters.',
-                          style: TextStyle(fontSize: 15, color: secondary),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              'No recipe matches.',
+                              style: TextStyle(fontSize: 15, color: secondary),
+                            ),
+                            CupertinoButton(
+                              onPressed: _createOwn,
+                              child: const Text('Create your own recipe'),
+                            ),
+                          ],
                         ),
                       ),
                     )
                   : ListView.builder(
                       padding: const EdgeInsets.fromLTRB(16, 6, 16, 16),
-                      itemCount: options.length,
+                      itemCount: options.length + 1,
                       itemBuilder: (context, i) {
+                        if (i == options.length) {
+                          return _CreateOwnCard(onTap: _createOwn);
+                        }
                         final o = options[i];
                         final isCurrent = current?.recipeId == o.recipe.id;
                         return Padding(
@@ -287,6 +356,9 @@ class _MealOptionsState extends State<_MealOptions> {
                                           isCurrent ? 'Current' : 'Best fit',
                                           color: isCurrent ? secondary : teal,
                                         ),
+                                      ] else if (o.recipe.custom) ...[
+                                        const SizedBox(height: 6),
+                                        Tag('My recipe', color: secondary),
                                       ],
                                     ],
                                   ),
@@ -308,6 +380,58 @@ class _MealOptionsState extends State<_MealOptions> {
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+class _CreateOwnCard extends StatelessWidget {
+  const _CreateOwnCard({required this.onTap});
+
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final accent = HealthColors.crimson.resolveFrom(context);
+    return AppCard(
+      onTap: onTap,
+      padding: const EdgeInsets.all(14),
+      child: Row(
+        children: [
+          Container(
+            width: 46,
+            height: 46,
+            decoration: BoxDecoration(
+              color: accent.withValues(alpha: 0.12),
+              borderRadius: BorderRadius.circular(14),
+            ),
+            child: Icon(CupertinoIcons.add, color: accent),
+          ),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Create your own recipe',
+                  style: TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w700,
+                    color: accent,
+                  ),
+                ),
+                const SizedBox(height: 3),
+                Text(
+                  'Your ingredients, calculated calories and protein',
+                  style: TextStyle(
+                    fontSize: 13,
+                    color: CupertinoColors.secondaryLabel.resolveFrom(context),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -406,7 +530,8 @@ class _RecipeDetail extends StatelessWidget {
               children: [
                 Text(
                   '${s.diet.labelOf(slot).toUpperCase()} · '
-                  '${_dayTitle(day, today).toUpperCase()}',
+                  '${_dayTitle(day, today).toUpperCase()} · '
+                  '${recipe.minutes} MIN',
                   style: title,
                 ),
                 const SizedBox(height: 4),
@@ -427,9 +552,33 @@ class _RecipeDetail extends StatelessWidget {
                       value: '${meal.proteinOf(recipe)} g',
                       unit: 'protein',
                     ),
-                    _Stat(value: '${recipe.minutes}', unit: 'min'),
+                    if (recipe.carbs + recipe.fat > 0) ...[
+                      _Stat(
+                        value: '${(recipe.carbs * meal.portion).round()} g',
+                        unit: 'carbs',
+                      ),
+                      _Stat(
+                        value: '${(recipe.fat * meal.portion).round()} g',
+                        unit: 'fat',
+                      ),
+                    ] else
+                      _Stat(value: '${recipe.minutes}', unit: 'min'),
                   ],
                 ),
+                if (recipe.custom)
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: CupertinoButton(
+                      padding: const EdgeInsets.only(top: 8),
+                      minimumSize: const Size(0, 32),
+                      onPressed: () => openRecipeEditor(
+                        context,
+                        existing: recipe,
+                        plan: plan,
+                      ),
+                      child: const Text('Edit my recipe'),
+                    ),
+                  ),
                 const SizedBox(height: 16),
                 AppCard(
                   padding: const EdgeInsets.fromLTRB(14, 10, 8, 10),

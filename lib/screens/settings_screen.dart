@@ -4,6 +4,8 @@ import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../data/foods.dart';
+import '../data/recipes.dart';
 import '../companion/brain.dart';
 import '../companion/orb.dart';
 import '../companion/persona.dart';
@@ -20,6 +22,7 @@ import '../theme/health.dart';
 import '../widgets/sheets.dart';
 import 'body_profile_screen.dart';
 import 'diet_setup_screen.dart';
+import 'my_kitchen_screen.dart';
 
 /// Setările: profil, nutriție și planul de mese, asistent, aspect,
 /// notificări, obiectiv, date și despre aplicație.
@@ -349,6 +352,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
       'plan_v1',
       'journey_v1',
       'tasks_v1',
+      'my_recipes_v1',
+      'my_foods_v1',
     ]) {
       final raw = prefs.getString(key);
       if (raw == null) continue;
@@ -493,6 +498,24 @@ class _SettingsScreenState extends State<SettingsScreen> {
                                 : 'Plan preferences saved.',
                           );
                         },
+                      ),
+                      CupertinoListTile(
+                        leading: const _Icon(
+                          CupertinoIcons.book_fill,
+                          Color(0xFFD08A2E),
+                        ),
+                        title: const Text('My recipes & products'),
+                        subtitle: ValueListenableBuilder<int>(
+                          valueListenable: Recipes.revision,
+                          builder: (context, _, _) => Text(
+                            Recipes.custom.isEmpty && Foods.custom.isEmpty
+                                ? 'Add your own dishes'
+                                : '${Recipes.custom.length} recipes · '
+                                      '${Foods.custom.length} products',
+                          ),
+                        ),
+                        trailing: const CupertinoListTileChevron(),
+                        onTap: () => openMyKitchen(context, plan: plan),
                       ),
                       CupertinoListTile(
                         leading: const _Icon(

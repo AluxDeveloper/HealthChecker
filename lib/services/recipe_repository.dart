@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' show Supabase;
 
+import '../data/foods.dart';
 import '../data/recipes.dart';
 import '../models/nutrition.dart';
 
@@ -46,8 +47,23 @@ abstract final class RecipeRepository {
 
   static List<Recipe> _parse(List<dynamic> rows) => [
     for (final row in rows)
-      if (row is Map) ?Recipe.fromJson(Map<String, dynamic>.from(row)),
+      if (row is Map)
+        if (Recipe.fromJson(Map<String, dynamic>.from(row)) case final r?)
+          _complete(r),
   ];
+
+  /// Carbohidrații și grăsimile lipsă se calculează din ingrediente, dacă
+  /// toate sunt în tabelul de alimente.
+  static Recipe _complete(Recipe r) {
+    if (r.carbs > 0 || r.fat > 0 || !Foods.knowsAll(r.ingredients)) return r;
+    final n = Foods.ofIngredients(r.ingredients);
+    return r.withNutrition(
+      kcal: r.kcal,
+      protein: r.protein,
+      carbs: n.carbs.round(),
+      fat: n.fat.round(),
+    );
+  }
 
   static Future<List<Map<String, dynamic>>> _fromSupabase() async {
     final rows = await Supabase.instance.client

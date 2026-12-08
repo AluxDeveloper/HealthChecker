@@ -11,6 +11,7 @@ import '../theme/health.dart';
 import '../widgets/flair.dart';
 import '../widgets/sheets.dart';
 import 'body_profile_screen.dart';
+import 'recipe_editor_screen.dart';
 import '../services/haptics.dart';
 
 /// Ce s-a întâmplat în ecranul de configurare.
@@ -52,6 +53,7 @@ class _DietSetupScreenState extends State<DietSetupScreen> {
     text: '${widget.settings.value.calories}',
   );
   bool _busy = false;
+  bool _allBreakfasts = false;
 
   AppSettings get _s => widget.settings.value;
   bool get _haptics => _s.haptics;
@@ -287,7 +289,17 @@ class _DietSetupScreenState extends State<DietSetupScreen> {
 
   Widget _breakfastSection(BuildContext context) {
     final accent = HealthColors.crimson.resolveFrom(context);
-    final options = Recipes.forSlot(MealSlot.breakfast);
+    final all = Recipes.forSlot(MealSlot.breakfast)
+      ..sort((a, b) => (a.custom ? 0 : 1).compareTo(b.custom ? 0 : 1));
+    const preview = 7;
+    final options = _allBreakfasts || all.length <= preview + 1
+        ? all
+        : [
+            ...all.take(preview),
+            // Alegerea curentă rămâne vizibilă chiar dacă e mai jos.
+            ...all.skip(preview).where((r) => r.id == _diet.breakfastId),
+          ];
+    final hidden = all.length - options.length;
     Widget? check(bool on) =>
         on ? Icon(CupertinoIcons.checkmark_alt, color: accent) : null;
     return CupertinoListSection.insetGrouped(
@@ -308,10 +320,45 @@ class _DietSetupScreenState extends State<DietSetupScreen> {
             leading: RecipeMark(recipe: r, size: 30),
             leadingSize: 30,
             title: Text(r.name),
-            subtitle: Text('${r.kcal} kcal · ${r.protein} g protein'),
+            subtitle: Text(
+              '${r.kcal} kcal · ${r.protein} g protein'
+              '${r.custom ? ' · my recipe' : ''}',
+            ),
             trailing: check(_diet.breakfastId == r.id),
             onTap: () => _setDiet(_diet.copyWith(breakfastId: () => r.id)),
           ),
+        if (hidden > 0)
+          CupertinoListTile(
+            title: Text(
+              'Show all ${all.length} breakfasts',
+              style: TextStyle(color: accent),
+            ),
+            trailing: Icon(
+              CupertinoIcons.chevron_down,
+              color: accent,
+              size: 18,
+            ),
+            onTap: () => setState(() => _allBreakfasts = true),
+          ),
+        CupertinoListTile(
+          leading: Icon(CupertinoIcons.plus_circle_fill, color: accent),
+          leadingSize: 30,
+          title: Text(
+            'Add your own breakfast',
+            style: TextStyle(color: accent),
+          ),
+          onTap: () async {
+            final r = await openRecipeEditor(
+              context,
+              slot: MealSlot.breakfast,
+              plan: widget.plan,
+            );
+            if (!mounted) return;
+            if (r != null && r.slots.contains(MealSlot.breakfast)) {
+              _setDiet(_diet.copyWith(breakfastId: () => r.id));
+            }
+          },
+        ),
       ],
     );
   }

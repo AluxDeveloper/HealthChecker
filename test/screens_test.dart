@@ -1,9 +1,12 @@
 import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sarcini/companion/orb.dart';
+import 'package:sarcini/data/foods.dart';
+import 'package:sarcini/data/recipes.dart';
 import 'package:sarcini/main.dart';
 import 'package:sarcini/models/diet.dart';
 import 'package:sarcini/models/journey.dart';
+import 'package:sarcini/models/nutrition.dart';
 import 'package:sarcini/models/settings.dart';
 import 'package:sarcini/screens/breathe_screen.dart';
 import 'package:sarcini/screens/diet_setup_screen.dart';
@@ -351,5 +354,66 @@ void main() {
     await tester.tap(find.text('Finish'));
     await tester.pumpAndSettle();
     expect(find.byType(BreatheScreen), findsNothing);
+  });
+  testWidgets('rețeta mea: ingrediente → calorii calculate → în alternative', (
+    tester,
+  ) async {
+    Foods.setCustom(const []);
+    Recipes.setCustom(const []);
+    addTearDown(() {
+      Foods.setCustom(const []);
+      Recipes.setCustom(const []);
+    });
+    await pumpApp(tester);
+    await tester.tap(tab('Meals'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byIcon(CupertinoIcons.ellipsis_circle));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('My recipes & products'));
+    await tester.pumpAndSettle();
+    expect(find.text('Your own recipes'), findsOneWidget);
+
+    await tester.tap(find.text('New recipe'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(CupertinoTextField).first, 'Ciorba mea');
+    await tester.tap(find.text('Lunch'));
+    await tester.pumpAndSettle();
+
+    // Salvarea fără ingrediente arată ce lipsește.
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+    expect(find.text('Add at least one ingredient.'), findsOneWidget);
+
+    await tester.tap(find.text('Add ingredient'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(CupertinoSearchTextField), 'chicken');
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Chicken breast'));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.descendant(
+        of: find.byType(CupertinoAlertDialog),
+        matching: find.byType(CupertinoTextField),
+      ),
+      '400',
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('480 kcal · 90 g protein'), findsOneWidget);
+    await tester.tap(find.text('Add'));
+    await tester.pumpAndSettle();
+
+    // Oala întreagă e pentru 2 porții: valorile sunt pe porție.
+    await tester.ensureVisible(find.text('Makes'));
+    await tester.tap(find.bySemanticsLabel('More Makes'));
+    await tester.pumpAndSettle();
+    expect(find.text('240'), findsOneWidget);
+    expect(find.text('45 g'), findsOneWidget);
+
+    await tapAsync(tester, find.text('Save'));
+    expect(find.text('Ciorba mea'), findsOneWidget);
+    final mine = Recipes.custom.single;
+    expect(mine.kcal, 240);
+    expect(mine.ingredients.single.amount, 200);
+    expect(mine.slots, {MealSlot.lunch});
   });
 }

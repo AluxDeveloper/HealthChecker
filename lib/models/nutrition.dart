@@ -110,6 +110,8 @@ class Recipe {
     required this.kcal,
     required this.protein,
     required this.ingredients,
+    this.carbs = 0,
+    this.fat = 0,
     this.tags = const [],
     this.steps = const [],
     this.spices = const [],
@@ -123,6 +125,10 @@ class Recipe {
 
   /// Proteine pe porție, în grame.
   final int protein;
+
+  /// Carbohidrați și grăsimi pe porție, în grame (0 = necunoscut).
+  final int carbs;
+  final int fat;
   final List<Ingredient> ingredients;
   final List<String> tags;
 
@@ -133,6 +139,32 @@ class Recipe {
   final List<String> spices;
 
   bool get highProtein => protein >= 20;
+
+  /// Rețetă creată de utilizator în aplicație.
+  bool get custom => id.startsWith(customPrefix);
+
+  static const customPrefix = 'my-';
+
+  /// Aceeași rețetă cu alte valori nutriționale.
+  Recipe withNutrition({
+    required int kcal,
+    required int protein,
+    required int carbs,
+    required int fat,
+  }) => Recipe(
+    id: id,
+    name: name,
+    slots: slots,
+    minutes: minutes,
+    kcal: kcal,
+    protein: protein,
+    carbs: carbs,
+    fat: fat,
+    ingredients: ingredients,
+    tags: tags,
+    steps: steps,
+    spices: spices,
+  );
 
   /// Grame de proteine la 100 kcal: cât de „proteică” e rețeta.
   double get proteinDensity => kcal == 0 ? 0 : protein * 100 / kcal;
@@ -148,6 +180,8 @@ class Recipe {
     'prep_minutes': minutes,
     'kcal': kcal,
     'protein_g': protein,
+    'carbs_g': carbs,
+    'fat_g': fat,
     'tags': tags,
     'steps': steps,
     'spices': spices,
@@ -194,6 +228,8 @@ class Recipe {
         minutes: (j['prep_minutes'] as num?)?.round() ?? 15,
         kcal: kcal,
         protein: (j['protein_g'] as num?)?.round() ?? 0,
+        carbs: (j['carbs_g'] as num?)?.round() ?? 0,
+        fat: (j['fat_g'] as num?)?.round() ?? 0,
         ingredients: ingredients,
         tags: texts('tags'),
         steps: texts('steps'),

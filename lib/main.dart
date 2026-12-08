@@ -12,6 +12,7 @@ import 'screens/splash_screen.dart';
 import 'services/journey_store.dart';
 import 'services/notification_service.dart';
 import 'services/plan_store.dart';
+import 'services/my_kitchen.dart';
 import 'services/recipe_repository.dart';
 import 'services/settings_store.dart';
 import 'services/supabase_task_remote.dart';
@@ -45,6 +46,7 @@ Future<void> main() async {
   );
   await NotificationService.instance.init();
   // Opțiunile de dietă din webapp (în fundal; aplicația merge și fără ele).
+  await MyKitchen.load();
   unawaited(RecipeRepository.load());
   await plan.load();
   await journey.load();

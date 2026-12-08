@@ -19,6 +19,7 @@ import '../widgets/heartbeat.dart';
 import '../widgets/sheets.dart';
 import 'diet_setup_screen.dart';
 import 'meal_sheets.dart';
+import 'my_kitchen_screen.dart';
 import 'pantry_screen.dart';
 import '../services/haptics.dart';
 
@@ -93,6 +94,10 @@ class _MealsScreenState extends State<MealsScreen> {
               child: const Text('Recalculate portions'),
             ),
           CupertinoActionSheetAction(
+            onPressed: () => Navigator.pop(context, 'mine'),
+            child: const Text('My recipes & products'),
+          ),
+          CupertinoActionSheetAction(
             onPressed: () => Navigator.pop(context, 'pantry'),
             child: const Text('Pantry'),
           ),
@@ -123,6 +128,8 @@ class _MealsScreenState extends State<MealsScreen> {
                 : 'Updated $n ${n == 1 ? 'portion' : 'portions'}.',
           );
         }
+      case 'mine':
+        await openMyKitchen(context, plan: plan);
       case 'pantry':
         _openPantry();
       case 'clear':

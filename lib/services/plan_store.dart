@@ -243,6 +243,20 @@ class PlanStore extends ChangeNotifier {
     return _commit();
   }
 
+  /// Scoate o rețetă ștearsă din mesele nemâncate (cele mâncate rămân în
+  /// istoric). Întoarce câte mese au fost scoase.
+  Future<int> removeRecipe(String recipeId) async {
+    var removed = 0;
+    for (final day in _days.values) {
+      final before = day.length;
+      day.removeWhere((_, m) => m.recipeId == recipeId && !m.eaten);
+      removed += before - day.length;
+    }
+    _days.removeWhere((_, d) => d.isEmpty);
+    if (removed > 0) await _commit();
+    return removed;
+  }
+
   // ── Lista de cumpărături ────────────────────────────────────────
 
   Future<void> setShoppingDays(int days) {
