@@ -78,7 +78,7 @@ abstract final class NudgePlanner {
             ? '$name, your $futureStreak-day streak is waiting. '
                   '10 seconds to check in? 🔥'
             : first != null
-            ? 'How did you sleep? ${first.name} is on today’s menu ${first.emoji}'
+            ? 'How did you sleep? ${first.name} is on today’s menu.'
             : 'Good morning, $name! How are you feeling today?';
         add(
           id,
@@ -98,19 +98,21 @@ abstract final class NudgePlanner {
 
       // 2. Proteine / obiectivul săptămânii, după-amiaza
       final afternoon = DateTime(day.year, day.month, day.day, 16);
-      final proteinPlanned = menu.fold(0, (s, m) => s + m.$3.protein);
+      final proteinPlanned = menu.fold(0, (s, m) => s + m.$2.proteinOf(m.$3));
       if (menu.isNotEmpty &&
           (settings.focus == WeeklyFocus.protein ||
               settings.focus == WeeklyFocus.balance)) {
         if (log.proteinEaten < settings.proteinGoal) {
-          final dinner = menu.where((m) => m.$1 == MealSlot.dinner);
+          final dinner = menu.where(
+            (m) => m.$1 == MealSlot.dinner && !m.$2.eaten,
+          );
           add(
             id + 1,
             afternoon,
             'Protein check 💪',
             dinner.isNotEmpty
                 ? 'Had your protein today? Tonight’s ${dinner.first.$3.name} '
-                      'adds ${dinner.first.$3.protein} g.'
+                      'adds ${dinner.first.$2.proteinOf(dinner.first.$3)} g.'
                 : 'Had your protein today? Your plan has $proteinPlanned g '
                       'of ${settings.proteinGoal} g.',
           );
@@ -146,18 +148,19 @@ abstract final class NudgePlanner {
         if (slot != MealSlot.dinner || meal.eaten || recipe.minutes < 25) {
           continue;
         }
+        final hour = settings.diet.hourOf(slot);
         final start = DateTime(
           day.year,
           day.month,
           day.day,
-          slot.hour,
+          hour,
         ).subtract(Duration(minutes: recipe.minutes + 30));
         add(
           id + 2,
           start,
-          'Dinner: ${recipe.name} ${recipe.emoji}',
+          '${settings.diet.labelOf(slot)}: ${recipe.name}',
           'Takes ${recipe.minutes} min. Start in half an hour to eat at '
-              '${slot.hour}:00.',
+              '$hour:00.',
         );
       }
     }

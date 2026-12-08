@@ -8,11 +8,14 @@ import '../models/day.dart';
 import '../models/meal_plan.dart';
 import '../models/nutrition.dart';
 import '../models/settings.dart';
+import 'diet_planner.dart';
 import 'shopping_list.dart';
 
 /// Planul de mese, cămara și starea listei de cumpărături.
 class PlanStore extends ChangeNotifier {
-  PlanStore({DateTime Function()? clock}) : _clock = clock ?? DateTime.now;
+  PlanStore({DateTime Function()? clock}) : _clock = clock ?? DateTime.now {
+    Recipes.revision.addListener(_onRecipes);
+  }
 
   static const _key = 'plan_v1';
   final DateTime Function() _clock;
@@ -44,6 +47,15 @@ class PlanStore extends ChangeNotifier {
     ];
   }
 
+  /// Notifică ecranele și când vin rețete noi din baza de date.
+  void _onRecipes() => notifyListeners();
+
+  @override
+  void dispose() {
+    Recipes.revision.removeListener(_onRecipes);
+    super.dispose();
+  }
+
   ShoppingList shoppingList() => ShoppingList.build(
     plan: _days,
     recipes: Recipes.byId,
@@ -57,6 +69,15 @@ class PlanStore extends ChangeNotifier {
     var n = 0;
     for (var i = 0; i < days; i++) {
       n += _days[dayKey(addDays(_clock(), i))]?.length ?? 0;
+    }
+    return n;
+  }
+
+  /// Câte din următoarele [days] zile au cel puțin o masă.
+  int plannedDays({int days = 7}) {
+    var n = 0;
+    for (var i = 0; i < days; i++) {
+      if (_days[dayKey(addDays(_clock(), i))]?.isNotEmpty ?? false) n++;
     }
     return n;
   }
@@ -130,48 +151,86 @@ class PlanStore extends ChangeNotifier {
     return setMeal(day, slot, m.copyWith(servings: servings.clamp(1, 12)));
   }
 
-  /// Umple golurile din următoarele [days] zile cu rețete variate. Nu
-  /// atinge mesele deja alese. Întoarce câte mese a adăugat.
-  Future<int> autoPlan({
-    int days = 7,
-    int servings = 1,
-    WeeklyFocus focus = WeeklyFocus.balance,
-    Set<MealSlot> slots = const {
-      MealSlot.breakfast,
-      MealSlot.lunch,
-      MealSlot.dinner,
-    },
-  }) async {
-    var added = 0;
+  /// Țintele zilei din setări.
+  static DayTargets targetsOf(AppSettings s) => DayTargets(
+    kcal: s.calories,
+    proteinMin: s.proteinGoal,
+    proteinMax: s.proteinMax,
+  );
+
+  /// Generează planul pentru următoarele [days] zile după preferințele din
+  /// [settings]: înlocuiește mesele nemâncate, păstrează cele mâncate.
+  /// Întoarce câte mese a pus în plan.
+  Future<int> generateWeek(AppSettings settings, {int days = 7}) async {
+    final prefs = settings.diet;
     final start = dayStart(_clock());
+    final keep = <int, Map<MealSlot, PlannedMeal>>{};
     for (var i = 0; i < days; i++) {
-      final day = addDays(start, i);
-      final ordinal = day.difference(DateTime(2024)).inDays;
-      final meals = _days[dayKey(day)] ??= {};
-      final usedToday = meals.values.map((m) => m.recipeId).toSet();
-      for (final slot in slots) {
-        if (meals.containsKey(slot)) continue;
-        var options = Recipes.forSlot(slot);
-        if (focus == WeeklyFocus.protein) {
-          final rich = options.where((r) => r.highProtein).toList();
-          if (rich.length >= 2) options = rich;
-        }
-        final yesterday = _days[dayKey(addDays(day, -1))]?[slot]?.recipeId;
-        // Rotație deterministă: altă rețetă în fiecare zi, fără repetări
-        // față de ieri sau în aceeași zi.
-        for (var k = 0; k < options.length; k++) {
-          final r = options[(ordinal + slot.index * 3 + k) % options.length];
-          if (r.id == yesterday || usedToday.contains(r.id)) continue;
-          meals[slot] = PlannedMeal(recipeId: r.id, servings: servings);
-          usedToday.add(r.id);
-          added++;
-          break;
-        }
+      final key = dayKey(addDays(start, i));
+      final meals = _days[key];
+      if (meals == null) continue;
+      meals.removeWhere((_, m) => !m.eaten);
+      if (meals.isEmpty) {
+        _days.remove(key);
+      } else {
+        keep[i] = Map.of(meals);
       }
-      if (meals.isEmpty) _days.remove(dayKey(day));
+    }
+    final yesterday = _days[dayKey(addDays(start, -1))] ?? const {};
+    final week = DietPlanner.generate(
+      days: days,
+      prefs: prefs,
+      targets: targetsOf(settings),
+      recipes: Recipes.all,
+      servings: settings.household,
+      keep: keep,
+      previousDay: {for (final e in yesterday.entries) e.key: e.value.recipeId},
+    );
+    var added = 0;
+    for (var i = 0; i < week.length; i++) {
+      if (week[i].isEmpty) continue;
+      (_days[dayKey(addDays(start, i))] ??= {}).addAll(week[i]);
+      added += week[i].length;
     }
     await _commit();
     return added;
+  }
+
+  /// Recalculează porțiile meselor nemâncate (ex. după ce s-au schimbat
+  /// caloriile). Întoarce câte mese s-au schimbat.
+  Future<int> refitPortions(AppSettings settings, {int days = 7}) async {
+    var changed = 0;
+    for (var i = 0; i < days; i++) {
+      final meals = _days[dayKey(addDays(_clock(), i))];
+      if (meals == null) continue;
+      for (final e in meals.entries.toList()) {
+        final r = Recipes.byId[e.value.recipeId];
+        if (r == null || e.value.eaten) continue;
+        final p = DietPlanner.portionForSlot(
+          r,
+          e.key,
+          settings.diet,
+          settings.calories,
+        );
+        if (p != e.value.portion) {
+          meals[e.key] = e.value.copyWith(portion: p);
+          changed++;
+        }
+      }
+    }
+    if (changed > 0) await _commit();
+    return changed;
+  }
+
+  Future<void> setPortion(DateTime day, MealSlot slot, double portion) {
+    final m = _days[dayKey(day)]?[slot];
+    if (m == null) return Future.value();
+    final p = double.parse(
+      portion
+          .clamp(PlannedMeal.minPortion, PlannedMeal.maxPortion)
+          .toStringAsFixed(2),
+    );
+    return setMeal(day, slot, m.copyWith(portion: p));
   }
 
   /// Șterge mesele nemâncate din următoarele [days] zile.
@@ -235,7 +294,8 @@ class PlanStore extends ChangeNotifier {
     return _commit();
   }
 
-  /// Toată lista e bifată (pentru insigna „Stocked up”).
+  /// Toată lista e bifată (pentru insigna „Groceries sorted”). Condimentele
+  /// sunt opționale și nu contează.
   bool get shoppingComplete {
     final lines = shoppingList().toBuy;
     if (lines.isEmpty) return false;

@@ -155,7 +155,8 @@ class JourneyStore extends ChangeNotifier {
       tasksDone: dayTasks.where((t) => t.done).length,
       mealsPlanned: menu.length,
       mealsEaten: eaten.length,
-      proteinEaten: eaten.fold<int>(0, (s, m) => s + m.$3.protein),
+      proteinEaten: eaten.fold<int>(0, (s, m) => s + m.$2.proteinOf(m.$3)),
+      kcalEaten: eaten.fold<int>(0, (s, m) => s + m.$2.kcalOf(m.$3)),
     );
     if (jsonEncode(next.toJson()) == jsonEncode(old.toJson())) return false;
     if (!next.active && next.items == 0 && !_logs.containsKey(key)) {
@@ -203,6 +204,36 @@ class JourneyStore extends ChangeNotifier {
     await _save();
   }
 
+  /// Cât mai e până la un reper: (acum, țintă).
+  (int, int) progressOf(Achievement a) {
+    final logs = _logs.values;
+    final best = bestStreak;
+    final goal = settings.value.proteinGoal;
+    int has(bool v) => v ? 1 : 0;
+    return switch (a) {
+      Achievement.hello => (has(logs.any((l) => l.checkedIn)), 1),
+      Achievement.warmingUp => (best.clamp(0, 3), 3),
+      Achievement.fullWeek => (best.clamp(0, 7), 7),
+      Achievement.habitHero => (best.clamp(0, 30), 30),
+      Achievement.perfectDay => (has(logs.any((l) => l.perfect)), 1),
+      Achievement.planner => (plan.plannedDays().clamp(0, 7), 7),
+      Achievement.stockedUp => () {
+        final lines = plan.loaded ? plan.shoppingList().toBuy : const [];
+        if (lines.isEmpty) return (has(plan.shoppingComplete), 1);
+        final done = lines.where((l) => plan.bought.contains(l.key)).length;
+        return (done, lines.length);
+      }(),
+      Achievement.proteinPro => (
+        logs
+            .fold(0, (m, l) => l.proteinEaten > m ? l.proteinEaten : m)
+            .clamp(0, goal),
+        goal,
+      ),
+      Achievement.comeback => (0, 1),
+      Achievement.reflective => (has(_lastReview != null), 1),
+    };
+  }
+
   bool _checkAchievements() {
     final logs = _logs.values;
     final best = bestStreak;
@@ -213,7 +244,7 @@ class JourneyStore extends ChangeNotifier {
       Achievement.fullWeek: best >= 7,
       Achievement.habitHero: best >= 30,
       Achievement.perfectDay: logs.any((l) => l.perfect),
-      Achievement.planner: plan.loaded && plan.plannedMeals() >= 14,
+      Achievement.planner: plan.loaded && plan.plannedDays() >= 7,
       Achievement.stockedUp: plan.loaded && plan.shoppingComplete,
       Achievement.proteinPro: logs.any(
         (l) => l.mealsEaten > 0 && l.proteinEaten >= goal,

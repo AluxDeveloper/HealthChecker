@@ -11,7 +11,7 @@ extension AisleStyle on Aisle {
     Aisle.protein => 'Meat, fish & tofu',
     Aisle.grains => 'Grains & bakery',
     Aisle.pantry => 'Pantry',
-    Aisle.spices => 'Oils & spices',
+    Aisle.spices => 'Oils & sauces',
     Aisle.frozen => 'Frozen',
   };
 
@@ -24,17 +24,6 @@ extension AisleStyle on Aisle {
     Aisle.pantry => CupertinoIcons.archivebox,
     Aisle.spices => CupertinoIcons.sparkles,
     Aisle.frozen => CupertinoIcons.snow,
-  };
-
-  String get emoji => switch (this) {
-    Aisle.vegetables => '🥦',
-    Aisle.fruit => '🍎',
-    Aisle.dairy => '🥛',
-    Aisle.protein => '🐟',
-    Aisle.grains => '🌾',
-    Aisle.pantry => '🥫',
-    Aisle.spices => '🫒',
-    Aisle.frozen => '🧊',
   };
 }
 
@@ -49,9 +38,31 @@ class Ingredient {
   final double amount;
   final Unit unit;
   final Aisle aisle;
+
+  Map<String, dynamic> toJson() => {
+    'name': name,
+    'amount': amount,
+    'unit': unit.name,
+    'aisle': aisle.name,
+  };
+
+  /// Din rândul tabelului `diet_option_ingredients` (sau din cache).
+  static Ingredient? fromJson(Map<String, dynamic> j) {
+    final name = (j['name'] as String?)?.trim() ?? '';
+    final amount = (j['amount'] as num?)?.toDouble() ?? 0;
+    final unit = Unit.values.asNameMap()[j['unit']];
+    if (name.isEmpty || amount <= 0 || unit == null) return null;
+    return Ingredient(
+      name,
+      amount,
+      unit,
+      Aisle.values.asNameMap()[j['aisle']] ?? Aisle.pantry,
+    );
+  }
 }
 
-/// Momentele mesei dintr-o zi.
+/// Momentele mesei dintr-o zi. Cu post intermitent, „lunch” e prima masă,
+/// iar „dinner” a doua (vezi [MealSlotStyle.labelFor]).
 enum MealSlot { breakfast, lunch, snack, dinner }
 
 extension MealSlotStyle on MealSlot {
@@ -62,7 +73,17 @@ extension MealSlotStyle on MealSlot {
     MealSlot.dinner => 'Dinner',
   };
 
-  /// Ora obișnuită a mesei (pentru sfaturi și notificări).
+  /// Numele mesei, ținând cont de postul intermitent.
+  String labelFor({required bool fasting}) {
+    if (!fasting) return label;
+    return switch (this) {
+      MealSlot.lunch => 'First meal',
+      MealSlot.dinner => 'Second meal',
+      _ => label,
+    };
+  }
+
+  /// Ora obișnuită a mesei, fără post (vezi `DietPrefs.hourOf`).
   int get hour => switch (this) {
     MealSlot.breakfast => 8,
     MealSlot.lunch => 13,
@@ -78,23 +99,24 @@ extension MealSlotStyle on MealSlot {
   };
 }
 
-/// O rețetă din biblioteca aplicației. Cantitățile sunt pentru o porție.
+/// O rețetă (o „opțiune de dietă”). Cantitățile sunt pentru o porție
+/// standard; planul le scalează după caloriile utilizatorului.
 class Recipe {
   const Recipe({
     required this.id,
     required this.name,
-    required this.emoji,
     required this.slots,
     required this.minutes,
     required this.kcal,
     required this.protein,
     required this.ingredients,
     this.tags = const [],
+    this.steps = const [],
+    this.spices = const [],
   });
 
   final String id;
   final String name;
-  final String emoji;
   final Set<MealSlot> slots;
   final int minutes;
   final int kcal;
@@ -104,5 +126,81 @@ class Recipe {
   final List<Ingredient> ingredients;
   final List<String> tags;
 
+  /// Pașii de preparare, scurți.
+  final List<String> steps;
+
+  /// Condimente opționale (sare, piper...): fără cantități.
+  final List<String> spices;
+
   bool get highProtein => protein >= 20;
+
+  /// Grame de proteine la 100 kcal: cât de „proteică” e rețeta.
+  double get proteinDensity => kcal == 0 ? 0 : protein * 100 / kcal;
+
+  /// Formatul tabelului `diet_options` (cu ingredientele incluse).
+  Map<String, dynamic> toJson() => {
+    'id': id,
+    'name': name,
+    'meal_types': [
+      for (final s in MealSlot.values)
+        if (slots.contains(s)) s.name,
+    ],
+    'prep_minutes': minutes,
+    'kcal': kcal,
+    'protein_g': protein,
+    'tags': tags,
+    'steps': steps,
+    'spices': spices,
+    'diet_option_ingredients': [
+      for (final (i, ing) in ingredients.indexed)
+        {...ing.toJson(), 'position': i + 1},
+    ],
+  };
+
+  /// Din tabelul `diet_options` (vezi `database/diet_options.sql`).
+  /// Întoarce `null` dacă rândul e incomplet, ca o opțiune greșită din
+  /// webapp să nu strice aplicația.
+  static Recipe? fromJson(Map<String, dynamic> j) {
+    try {
+      final id = (j['id'] as String?)?.trim() ?? '';
+      final name = (j['name'] as String?)?.trim() ?? '';
+      final slots = {
+        for (final s in (j['meal_types'] as List? ?? const []))
+          ?MealSlot.values.asNameMap()[s],
+      };
+      final kcal = (j['kcal'] as num?)?.round() ?? 0;
+      final rows = [...(j['diet_option_ingredients'] as List? ?? const [])]
+        ..sort(
+          (a, b) => ((a as Map)['position'] as num? ?? 0).compareTo(
+            (b as Map)['position'] as num? ?? 0,
+          ),
+        );
+      final ingredients = [
+        for (final r in rows)
+          ?Ingredient.fromJson(Map<String, dynamic>.from(r as Map)),
+      ];
+      if (id.isEmpty || name.isEmpty || slots.isEmpty || kcal <= 0) {
+        return null;
+      }
+      if (ingredients.isEmpty) return null;
+      List<String> texts(String key) => [
+        for (final t in (j[key] as List? ?? const []))
+          if (t is String && t.trim().isNotEmpty) t.trim(),
+      ];
+      return Recipe(
+        id: id,
+        name: name,
+        slots: slots,
+        minutes: (j['prep_minutes'] as num?)?.round() ?? 15,
+        kcal: kcal,
+        protein: (j['protein_g'] as num?)?.round() ?? 0,
+        ingredients: ingredients,
+        tags: texts('tags'),
+        steps: texts('steps'),
+        spices: texts('spices'),
+      );
+    } catch (_) {
+      return null;
+    }
+  }
 }

@@ -1,5 +1,4 @@
 import 'package:cupertino_ui/cupertino_ui.dart';
-import 'package:flutter/services.dart';
 
 import '../data/recipes.dart';
 import '../models/meal_plan.dart';
@@ -7,6 +6,7 @@ import '../models/nutrition.dart';
 import '../services/plan_store.dart';
 import '../services/shopping_list.dart';
 import '../theme/health.dart';
+import '../services/haptics.dart';
 
 /// Cămara: ce ai deja acasă. Se scade automat din lista de cumpărături.
 /// Fiecare ingredient cunoscut poate fi „nu am”, „am o cantitate” sau
@@ -59,7 +59,7 @@ class _PantryScreenState extends State<PantryScreen> {
       ),
     );
     if (!mounted || choice == null) return;
-    HapticFeedback.selectionClick();
+    Haptics.selection();
     switch (choice) {
       case 'always':
         await widget.plan.setPantry(

@@ -10,9 +10,17 @@ abstract final class Persona {
   static const defaultName = 'Vita';
 
   static const traits = [
-    (CupertinoIcons.waveform_path_ecg, 'Grounded', 'Bases every tip on your real day.'),
+    (
+      CupertinoIcons.waveform_path_ecg,
+      'Grounded',
+      'Bases every tip on your real day.',
+    ),
     (CupertinoIcons.text_alignleft, 'Brief', 'One short suggestion at a time.'),
-    (CupertinoIcons.hand_raised, 'Non-judgmental', 'No guilt about missed days.'),
+    (
+      CupertinoIcons.hand_raised,
+      'Non-judgmental',
+      'No guilt about missed days.',
+    ),
     (CupertinoIcons.shield, 'Careful', 'Everyday guidance, never a diagnosis.'),
   ];
 

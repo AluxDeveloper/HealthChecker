@@ -1,5 +1,7 @@
 import 'package:cupertino_ui/cupertino_ui.dart';
 
+import 'diet.dart';
+
 /// Tema aleasă de utilizator.
 enum ThemePreference { system, light, dark }
 
@@ -14,15 +16,6 @@ extension WeeklyFocusStyle on WeeklyFocus {
     WeeklyFocus.sleep => 'Sleep',
     WeeklyFocus.movement => 'Movement',
     WeeklyFocus.calm => 'Calm',
-  };
-
-  String get emoji => switch (this) {
-    WeeklyFocus.balance => '⚖️',
-    WeeklyFocus.protein => '💪',
-    WeeklyFocus.hydration => '💧',
-    WeeklyFocus.sleep => '😴',
-    WeeklyFocus.movement => '🚶',
-    WeeklyFocus.calm => '🧘',
   };
 
   IconData get icon => switch (this) {
@@ -50,7 +43,6 @@ class AppSettings {
   const AppSettings({
     this.userName = '',
     this.companionName = 'Vita',
-    this.playfulTone = true,
     this.theme = ThemePreference.system,
     this.reduceMotion = false,
     this.haptics = true,
@@ -64,13 +56,14 @@ class AppSettings {
     this.household = 1,
     this.focus = WeeklyFocus.balance,
     this.onboarded = false,
+    this.calorieTarget,
+    this.body = const BodyProfile(),
+    this.diet = const DietPrefs(),
   });
 
   final String userName;
   final String companionName;
 
-  /// Ton jucăuș (cu emoji) sau calm (fără).
-  final bool playfulTone;
   final ThemePreference theme;
 
   /// Animații reduse, în plus față de setarea sistemului.
@@ -88,8 +81,17 @@ class AppSettings {
   /// 1 = luni ... 7 = duminică.
   final int reviewWeekday;
 
-  /// Ținta zilnică de proteine, în grame.
+  /// Limita de jos a intervalului zilnic de proteine (ex. 120 = 120–130 g).
   final int proteinGoal;
+
+  /// Caloriile alese de utilizator; `null` = cele recomandate.
+  final int? calorieTarget;
+
+  /// Datele corpului (pentru recomandări).
+  final BodyProfile body;
+
+  /// Cum se generează planul de mese.
+  final DietPrefs diet;
 
   /// Câte persoane mănâncă (porții implicite la planificare).
   final int household;
@@ -105,13 +107,23 @@ class AppSettings {
     ThemePreference.dark => Brightness.dark,
   };
 
+  /// Limita de sus a intervalului de proteine.
+  int get proteinMax => proteinGoal + 10;
+
+  /// Caloriile recomandate de model (sau valoarea implicită).
+  int get recommendedCalories =>
+      NutritionModel.recommendedCalories(body) ??
+      NutritionModel.fallbackCalories;
+
+  /// Caloriile folosite la planificare.
+  int get calories => calorieTarget ?? recommendedCalories;
+
   String get displayName =>
       userName.trim().isEmpty ? 'friend' : userName.trim();
 
   AppSettings copyWith({
     String? userName,
     String? companionName,
-    bool? playfulTone,
     ThemePreference? theme,
     bool? reduceMotion,
     bool? haptics,
@@ -125,10 +137,12 @@ class AppSettings {
     int? household,
     WeeklyFocus? focus,
     bool? onboarded,
+    int? Function()? calorieTarget,
+    BodyProfile? body,
+    DietPrefs? diet,
   }) => AppSettings(
     userName: userName ?? this.userName,
     companionName: companionName ?? this.companionName,
-    playfulTone: playfulTone ?? this.playfulTone,
     theme: theme ?? this.theme,
     reduceMotion: reduceMotion ?? this.reduceMotion,
     haptics: haptics ?? this.haptics,
@@ -142,12 +156,14 @@ class AppSettings {
     household: household ?? this.household,
     focus: focus ?? this.focus,
     onboarded: onboarded ?? this.onboarded,
+    calorieTarget: calorieTarget != null ? calorieTarget() : this.calorieTarget,
+    body: body ?? this.body,
+    diet: diet ?? this.diet,
   );
 
   Map<String, dynamic> toJson() => {
     'userName': userName,
     'companionName': companionName,
-    'playfulTone': playfulTone,
     'theme': theme.name,
     'reduceMotion': reduceMotion,
     'haptics': haptics,
@@ -161,6 +177,9 @@ class AppSettings {
     'household': household,
     'focus': focus.name,
     'onboarded': onboarded,
+    'calorieTarget': calorieTarget,
+    'body': body.toJson(),
+    'diet': diet.toJson(),
   };
 
   factory AppSettings.fromJson(Map<String, dynamic> j) {
@@ -176,7 +195,6 @@ class AppSettings {
         'Lumi' => d.companionName,
         final n => n,
       },
-      playfulTone: pick('playfulTone', d.playfulTone),
       theme: ThemePreference.values.asNameMap()[j['theme']] ?? d.theme,
       reduceMotion: pick('reduceMotion', d.reduceMotion),
       haptics: pick('haptics', d.haptics),
@@ -186,10 +204,23 @@ class AppSettings {
       smartNudges: pick('smartNudges', d.smartNudges),
       weeklyReview: pick('weeklyReview', d.weeklyReview),
       reviewWeekday: pick('reviewWeekday', d.reviewWeekday),
-      proteinGoal: pick('proteinGoal', d.proteinGoal),
+      proteinGoal: pick('proteinGoal', d.proteinGoal).clamp(40, 250),
       household: pick('household', d.household),
       focus: WeeklyFocus.values.asNameMap()[j['focus']] ?? d.focus,
       onboarded: pick('onboarded', d.onboarded),
+      calorieTarget: switch (j['calorieTarget']) {
+        final int v
+            when v >= NutritionModel.minCalories &&
+                v <= NutritionModel.maxCalories =>
+          v,
+        _ => null,
+      },
+      body: j['body'] is Map<String, dynamic>
+          ? BodyProfile.fromJson(j['body'] as Map<String, dynamic>)
+          : d.body,
+      diet: j['diet'] is Map<String, dynamic>
+          ? DietPrefs.fromJson(j['diet'] as Map<String, dynamic>)
+          : d.diet,
     );
   }
 }

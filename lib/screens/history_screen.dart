@@ -1,10 +1,10 @@
 import 'package:cupertino_ui/cupertino_ui.dart';
-import 'package:flutter/services.dart';
 
 import '../models/task.dart';
 import '../services/task_store.dart';
 import '../theme/format.dart';
 import '../theme/health.dart';
+import '../services/haptics.dart';
 
 /// Istoricul: sarcinile șterse și cele a căror oră a trecut. Fiecare dispare
 /// definitiv (și din baza de date) la 3 zile după ștergere sau după ora ei.
@@ -56,7 +56,7 @@ class HistoryScreen extends StatelessWidget {
                       task: task,
                       onRestore: task.isDeleted
                           ? () {
-                              HapticFeedback.lightImpact();
+                              Haptics.light();
                               store.restore(task);
                             }
                           : null,

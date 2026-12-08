@@ -2,7 +2,6 @@ import 'dart:async';
 import 'dart:ui' show ImageFilter;
 
 import 'package:cupertino_ui/cupertino_ui.dart';
-import 'package:flutter/services.dart';
 
 import '../models/task.dart';
 import '../services/task_store.dart';
@@ -12,6 +11,7 @@ import '../widgets/summary_card.dart';
 import '../widgets/task_tile.dart';
 import 'history_screen.dart';
 import 'task_editor_sheet.dart';
+import '../services/haptics.dart';
 
 /// Singurul ecran al aplicației: rezumatul zilei, lista de sarcini și adăugarea.
 class TasksScreen extends StatefulWidget {
@@ -49,7 +49,7 @@ class _TasksScreenState extends State<TasksScreen> {
   }
 
   void _openHistory() {
-    HapticFeedback.selectionClick();
+    Haptics.selection();
     Navigator.of(context).push(
       CupertinoPageRoute<void>(builder: (_) => HistoryScreen(store: store)),
     );
@@ -62,7 +62,7 @@ class _TasksScreenState extends State<TasksScreen> {
         task == null ? await store.add(saved) : await store.update(saved);
       case EditorDeleted():
         if (task == null) return;
-        HapticFeedback.mediumImpact();
+        Haptics.medium();
         await store.remove(task);
       case null:
         break;
@@ -222,7 +222,7 @@ class _TasksScreenState extends State<TasksScreen> {
                 onTap: () => _openEditor(task),
                 onToggle: () => store.toggleDone(task),
                 onDelete: () {
-                  HapticFeedback.mediumImpact();
+                  Haptics.medium();
                   store.remove(task);
                 },
               ),
@@ -288,7 +288,7 @@ class _BottomBar extends StatelessWidget {
                 child: CupertinoButton(
                   padding: const EdgeInsets.symmetric(horizontal: 12),
                   onPressed: () {
-                    HapticFeedback.lightImpact();
+                    Haptics.light();
                     onAdd();
                   },
                   child: Row(

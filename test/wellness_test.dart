@@ -115,45 +115,24 @@ void main() {
   });
 
   group('planul de mese', () {
-    test('auto-plan umple golurile fără repetări și persistă', () async {
+    test('planul generat persistă cu porții și persoane', () async {
       final plan = PlanStore(clock: () => now);
       await plan.load();
-      await plan.setMeal(
-        now,
-        MealSlot.breakfast,
-        const PlannedMeal(recipeId: 'avocado-toast'),
+      final added = await plan.generateWeek(
+        const AppSettings(household: 2, calorieTarget: 2100),
       );
-      final added = await plan.autoPlan(servings: 2);
-      expect(added, 20); // 7 zile × 3 mese − cea aleasă deja
-      expect(plan.mealsOn(now)[MealSlot.breakfast]!.recipeId, 'avocado-toast');
-      for (var i = 1; i < 7; i++) {
-        for (final slot in [
-          MealSlot.breakfast,
-          MealSlot.lunch,
-          MealSlot.dinner,
-        ]) {
-          final a = plan.mealsOn(addDays(now, i - 1))[slot]!.recipeId;
-          final b = plan.mealsOn(addDays(now, i))[slot]!.recipeId;
-          expect(a, isNot(b), reason: 'aceeași rețetă două zile la rând');
-        }
-      }
+      expect(added, 21); // 7 zile × 3 mese (structura implicită)
       expect(plan.shoppingList().isEmpty, isFalse);
 
       final reloaded = PlanStore(clock: () => now);
       await reloaded.load();
       expect(reloaded.plannedMeals(), 21);
-      expect(reloaded.mealsOn(addDays(now, 3))[MealSlot.dinner]!.servings, 2);
-    });
-
-    test('focusul pe proteine alege rețete bogate în proteine', () async {
-      final plan = PlanStore(clock: () => now);
-      await plan.load();
-      await plan.autoPlan(focus: WeeklyFocus.protein);
-      for (var i = 0; i < 7; i++) {
-        for (final (_, _, r) in plan.menuOn(addDays(now, i))) {
-          expect(r.highProtein, isTrue, reason: r.name);
-        }
-      }
+      final m = reloaded.mealsOn(addDays(now, 3))[MealSlot.dinner]!;
+      expect(m.servings, 2);
+      expect(
+        m.portion,
+        plan.mealsOn(addDays(now, 3))[MealSlot.dinner]!.portion,
+      );
     });
 
     test('„am deja” și „gata cumpărăturile” mută în cămară', () async {
@@ -310,11 +289,7 @@ void main() {
       final early = DateTime(2026, 12, 2, 7);
       final nudges = NudgePlanner.plan(
         now: early,
-        settings: const AppSettings(
-          userName: 'Ana',
-          playfulTone: false,
-          smartNudges: false,
-        ),
+        settings: const AppSettings(userName: 'Ana', smartNudges: false),
         logs: {},
         streak: 4,
         menuOn: (_) => const [],
@@ -452,6 +427,7 @@ void main() {
         await Future<void>.delayed(Duration.zero);
         expect(journey.today.perfect, isTrue);
         expect(journey.today.proteinEaten, 38);
+        expect(journey.today.kcalEaten, 520);
         expect(journey.unlocked.keys, containsAll([Achievement.perfectDay]));
         expect(journey.xp, greaterThan(50));
 

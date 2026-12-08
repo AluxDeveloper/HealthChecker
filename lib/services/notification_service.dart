@@ -16,8 +16,19 @@ abstract interface class TaskNotifier {
   Future<void> resync(Iterable<Task> tasks);
 }
 
+/// Permisiunea de notificări a sistemului (înlocuibilă în teste).
+abstract interface class NotificationPermissions {
+  /// `true`/`false` dacă se știe, `null` pe platforme fără notificări.
+  Future<bool?> granted();
+
+  /// Cere permisiunea. Dacă a fost refuzată definitiv, sistemul nu mai
+  /// întreabă și întoarce `false`.
+  Future<bool?> request();
+}
+
 /// Programează și anulează notificările locale pentru sarcini.
-class NotificationService implements TaskNotifier, EngagementNotifier {
+class NotificationService
+    implements TaskNotifier, EngagementNotifier, NotificationPermissions {
   NotificationService._();
   static final NotificationService instance = NotificationService._();
 
@@ -48,6 +59,39 @@ class NotificationService implements TaskNotifier, EngagementNotifier {
     if (Platform.isAndroid) {
       await _android?.requestNotificationsPermission();
     }
+  }
+
+  IOSFlutterLocalNotificationsPlugin? get _ios => _plugin
+      .resolvePlatformSpecificImplementation<
+        IOSFlutterLocalNotificationsPlugin
+      >();
+
+  @override
+  Future<bool?> granted() async {
+    try {
+      if (Platform.isAndroid) return await _android?.areNotificationsEnabled();
+      if (Platform.isIOS) return (await _ios?.checkPermissions())?.isEnabled;
+    } catch (_) {
+      // Pluginul nu e pornit (ex. în teste): nu știm.
+    }
+    return null;
+  }
+
+  @override
+  Future<bool?> request() async {
+    try {
+      if (Platform.isAndroid) {
+        return await _android?.requestNotificationsPermission();
+      }
+      if (Platform.isIOS) {
+        return await _ios?.requestPermissions(
+          alert: true,
+          badge: true,
+          sound: true,
+        );
+      }
+    } catch (_) {}
+    return null;
   }
 
   AndroidFlutterLocalNotificationsPlugin? get _android => _plugin

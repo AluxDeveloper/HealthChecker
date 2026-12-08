@@ -1,7 +1,7 @@
 import 'package:cupertino_ui/cupertino_ui.dart';
-import 'package:flutter/services.dart';
 
 import '../services/journey_store.dart';
+import '../services/notification_service.dart';
 import '../services/plan_store.dart';
 import '../services/settings_store.dart';
 import '../services/task_store.dart';
@@ -10,6 +10,7 @@ import 'progress_screen.dart';
 import 'settings_screen.dart';
 import 'tasks_screen.dart';
 import 'today_screen.dart';
+import '../services/haptics.dart';
 
 /// Taburile aplicației.
 enum AppTab { today, tasks, meals, progress, settings }
@@ -52,7 +53,7 @@ class _HomeShellState extends State<HomeShell> {
   }
 
   void _go(AppTab tab) {
-    if (widget.settings.value.haptics) HapticFeedback.selectionClick();
+    if (widget.settings.value.haptics) Haptics.selection();
     _controller.index = tab.index;
   }
 
@@ -62,7 +63,7 @@ class _HomeShellState extends State<HomeShell> {
       controller: _controller,
       tabBar: CupertinoTabBar(
         onTap: (_) {
-          if (widget.settings.value.haptics) HapticFeedback.selectionClick();
+          if (widget.settings.value.haptics) Haptics.selection();
         },
         items: const [
           BottomNavigationBarItem(
@@ -115,6 +116,10 @@ class _HomeShellState extends State<HomeShell> {
             settings: widget.settings,
             plan: widget.plan,
             journey: widget.journey,
+            permissions: switch (widget.journey.engagement) {
+              final NotificationPermissions p => p,
+              _ => null,
+            },
           ),
         },
       ),

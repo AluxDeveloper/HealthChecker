@@ -1,12 +1,10 @@
 import 'package:cupertino_ui/cupertino_ui.dart';
-import 'package:flutter/services.dart';
 
 import '../companion/brain.dart';
 import '../companion/companion_text.dart';
 import '../companion/orb.dart';
 import '../models/day.dart';
 import '../models/journey.dart';
-import '../models/nutrition.dart';
 import '../models/task.dart';
 import '../services/journey_store.dart';
 import '../services/plan_store.dart';
@@ -18,8 +16,11 @@ import '../widgets/day_arc.dart';
 import '../widgets/flair.dart';
 import '../widgets/heartbeat.dart';
 import 'breathe_screen.dart';
+import 'diet_setup_screen.dart';
 import 'home_shell.dart';
+import 'task_editor_sheet.dart';
 import 'week_wrapped.dart';
+import '../services/haptics.dart';
 
 /// Culorile scalei de dispoziție (de la greu la foarte bine), sobre.
 const moodColors = [
@@ -134,7 +135,7 @@ class _TodayScreenState extends State<TodayScreen> {
   Future<void> _checkIn() async {
     final mood = _draftMood;
     if (mood == null) return;
-    if (_haptics) HapticFeedback.mediumImpact();
+    if (_haptics) Haptics.medium();
     await journey.checkIn(mood: mood, energy: _energy, note: _note.text);
     if (!mounted) return;
     setState(() {
@@ -154,10 +155,13 @@ class _TodayScreenState extends State<TodayScreen> {
     );
   }
 
-  Future<void> _autoPlan() async {
-    final s = widget.settings.value;
-    await widget.plan.autoPlan(servings: s.household, focus: s.focus);
-    widget.onGo(AppTab.meals);
+  Future<void> _planWeek() async {
+    final result = await openDietSetup(
+      context,
+      settings: widget.settings,
+      plan: widget.plan,
+    );
+    if (result == DietSetupResult.generated) widget.onGo(AppTab.meals);
   }
 
   @override
@@ -487,7 +491,7 @@ class _TodayScreenState extends State<TodayScreen> {
           _MoodScale(
             value: _draftMood,
             onChanged: (m) {
-              if (_haptics) HapticFeedback.selectionClick();
+              if (_haptics) Haptics.selection();
               setState(() {
                 _draftMood = m;
                 _tapped = null;
@@ -630,16 +634,19 @@ class _TodayScreenState extends State<TodayScreen> {
 
   List<_Entry> _entries(BuildContext context) {
     final now = journey.now;
+    final diet = widget.settings.value.diet;
     final out = <_Entry>[
       for (final (slot, meal, recipe) in widget.plan.menuOn(now))
         _Entry(
-          at: DateTime(now.year, now.month, now.day, slot.hour),
+          at: DateTime(now.year, now.month, now.day, diet.hourOf(slot)),
           title: recipe.name,
-          subtitle: '${slot.label} · ${recipe.protein} g protein',
+          subtitle:
+              '${diet.labelOf(slot)} · ${meal.kcalOf(recipe)} kcal · '
+              '${meal.proteinOf(recipe)} g protein',
           done: meal.eaten,
           color: RecipeMark.tint(slot),
           onToggle: () {
-            if (_haptics) HapticFeedback.lightImpact();
+            if (_haptics) Haptics.light();
             widget.plan.toggleEaten(now, slot);
           },
         ),
@@ -654,12 +661,21 @@ class _TodayScreenState extends State<TodayScreen> {
           done: t.done,
           color: t.category.color.resolveFrom(context),
           onToggle: () {
-            if (_haptics) HapticFeedback.lightImpact();
+            if (_haptics) Haptics.light();
             widget.tasks.toggleDone(t);
           },
         ),
     ]..sort((a, b) => a.at.compareTo(b.at));
     return out;
+  }
+
+  /// Adaugă o sarcină direct din cardul zilei.
+  Future<void> _addTask() async {
+    if (_haptics) Haptics.light();
+    final result = await showTaskEditor(context);
+    if (result case EditorSaved(task: final saved)) {
+      await widget.tasks.add(saved);
+    }
   }
 
   Widget _dayCard(BuildContext context) {
@@ -687,6 +703,17 @@ class _TodayScreenState extends State<TodayScreen> {
                   '$done of ${entries.length} done',
                   style: TextStyle(fontSize: 13, color: secondary),
                 ),
+              CupertinoButton(
+                padding: const EdgeInsets.only(left: 10),
+                minimumSize: const Size(32, 32),
+                onPressed: _addTask,
+                child: Icon(
+                  CupertinoIcons.plus_circle_fill,
+                  size: 26,
+                  semanticLabel: 'Add a task',
+                  color: HealthColors.crimson.resolveFrom(context),
+                ),
+              ),
             ],
           ),
           const SizedBox(height: 6),
@@ -714,7 +741,7 @@ class _TodayScreenState extends State<TodayScreen> {
                     children: [
                       CupertinoButton.tinted(
                         sizeStyle: CupertinoButtonSize.small,
-                        onPressed: _autoPlan,
+                        onPressed: _planWeek,
                         child: const Text('Plan my week'),
                       ),
                       const SizedBox(width: 10),
@@ -729,8 +756,7 @@ class _TodayScreenState extends State<TodayScreen> {
               ),
             )
           else
-            for (final e in entries)
-              _TimelineRow(entry: e, now: journey.now),
+            for (final e in entries) _TimelineRow(entry: e, now: journey.now),
         ],
       ),
     );
@@ -1074,9 +1100,7 @@ class _MoodScale extends StatelessWidget {
                             Container(
                               width: 3,
                               height: 4.0 + k * 2,
-                              margin: const EdgeInsets.symmetric(
-                                horizontal: 1,
-                              ),
+                              margin: const EdgeInsets.symmetric(horizontal: 1),
                               decoration: BoxDecoration(
                                 borderRadius: BorderRadius.circular(1.5),
                                 color: k <= m

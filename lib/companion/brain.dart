@@ -130,20 +130,21 @@ abstract final class CompanionBrain {
     ];
     if (h >= 15 && t.proteinEaten < goal * 0.5 && upcoming.isNotEmpty) {
       final best = upcoming.reduce(
-        (a, b) => a.$3.protein >= b.$3.protein ? a : b,
+        (a, b) => a.$2.proteinOf(a.$3) >= b.$2.proteinOf(b.$3) ? a : b,
       );
       return CompanionLine(
         AvatarMood.thinking,
         'Protein so far: ${t.proteinEaten}/$goal g. '
-        '${best.$3.name} adds ${best.$3.protein} g.',
+        '${best.$3.name} adds ${best.$2.proteinOf(best.$3)} g.',
       );
     }
+    final diet = c.settings.diet;
     for (final (slot, _, recipe) in upcoming) {
-      final minutesTo = (slot.hour * 60) - (h * 60 + c.now.minute);
+      final minutesTo = (diet.hourOf(slot) * 60) - (h * 60 + c.now.minute);
       if (minutesTo >= -30 && minutesTo <= 90) {
         return CompanionLine(
           AvatarMood.thinking,
-          '${slot.label} soon: ${recipe.name}, ${recipe.minutes} min.',
+          '${diet.labelOf(slot)} soon: ${recipe.name}, ${recipe.minutes} min.',
         );
       }
     }
@@ -229,8 +230,5 @@ abstract final class CompanionBrain {
   };
 
   static CompanionLine _tone(CompanionContext c, CompanionLine l) =>
-      CompanionLine(
-        l.mood,
-        Persona.tone(l.text),
-      );
+      CompanionLine(l.mood, Persona.tone(l.text));
 }

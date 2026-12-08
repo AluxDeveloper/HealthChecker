@@ -214,7 +214,10 @@ class _ArcPainter extends CustomPainter {
         20,
         Paint()
           ..shader = RadialGradient(
-            colors: [accent.withValues(alpha: 0.35), accent.withValues(alpha: 0)],
+            colors: [
+              accent.withValues(alpha: 0.35),
+              accent.withValues(alpha: 0),
+            ],
           ).createShader(Rect.fromCircle(center: o, radius: 20)),
       );
       canvas.drawCircle(o, 7.5, Paint()..color = accent);

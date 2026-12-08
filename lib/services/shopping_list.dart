@@ -50,6 +50,18 @@ class ShoppingLine {
 String shoppingKey(String name, Unit unit) =>
     '${name.toLowerCase()}|${unit.name}';
 
+/// Un condiment opțional (fără cantitate): sare, piper, boia...
+class SpiceLine {
+  const SpiceLine({required this.name, required this.usedIn});
+
+  final String name;
+  final List<String> usedIn;
+
+  String get key => spiceKey(name);
+}
+
+String spiceKey(String name) => 'spice|${name.toLowerCase()}';
+
 class ShoppingSection {
   const ShoppingSection(this.aisle, this.lines);
 
@@ -63,6 +75,7 @@ class ShoppingList {
     required this.sections,
     required this.atHome,
     required this.mealCount,
+    this.spices = const [],
   });
 
   final List<ShoppingSection> sections;
@@ -72,6 +85,9 @@ class ShoppingList {
 
   /// Câte mese (nemâncate) au intrat în calcul.
   final int mealCount;
+
+  /// Condimentele folosite de rețete (opționale; cele din cămară nu apar).
+  final List<SpiceLine> spices;
 
   List<ShoppingLine> get toBuy => [for (final s in sections) ...s.lines];
   bool get isEmpty => sections.isEmpty;
@@ -88,6 +104,7 @@ class ShoppingList {
     final needed = <String, double>{};
     final info = <String, Ingredient>{};
     final usedIn = <String, Set<String>>{};
+    final spices = <String, (String, Set<String>)>{};
     var meals = 0;
 
     for (var i = 0; i < days; i++) {
@@ -100,9 +117,14 @@ class ShoppingList {
         meals++;
         for (final ing in recipe.ingredients) {
           final key = shoppingKey(ing.name, ing.unit);
-          needed[key] = (needed[key] ?? 0) + ing.amount * meal.servings;
+          needed[key] = (needed[key] ?? 0) + ing.amount * meal.cookedPortions;
           info[key] = ing;
           (usedIn[key] ??= <String>{}).add(recipe.name);
+        }
+        for (final spice in recipe.spices) {
+          final k = spice.toLowerCase();
+          if (pantry[k] != null) continue;
+          (spices[k] ??= (spice, <String>{})).$2.add(recipe.name);
         }
       }
     }
@@ -138,6 +160,10 @@ class ShoppingList {
       ],
       atHome: atHome..sort(byName),
       mealCount: meals,
+      spices: [
+        for (final (name, used) in spices.values)
+          SpiceLine(name: name, usedIn: used.toList()..sort()),
+      ]..sort((a, b) => a.name.compareTo(b.name)),
     );
   }
 
@@ -145,6 +171,7 @@ class ShoppingList {
   String toText({
     Set<String> bought = const {},
     List<CustomItem> extra = const [],
+    bool includeSpices = false,
   }) {
     final b = StringBuffer('Shopping list\n');
     for (final s in sections) {
@@ -154,9 +181,15 @@ class ShoppingList {
         b.writeln('$mark ${l.name} – ${formatAmount(l.toBuy, l.unit)}');
       }
     }
+    if (includeSpices && spices.isNotEmpty) {
+      b.writeln('\nSpices (optional)');
+      for (final sp in spices) {
+        b.writeln('${bought.contains(sp.key) ? '✓' : '•'} ${sp.name}');
+      }
+    }
     final open = extra.where((e) => !e.done);
     if (open.isNotEmpty) {
-      b.writeln('\n📝 Other');
+      b.writeln('\nOther');
       for (final e in open) {
         b.writeln('• ${e.text}');
       }
@@ -186,5 +219,28 @@ String formatAmount(double amount, Unit unit) {
       final n = amount < 1 && amount > 0 ? 1.0 : amount;
       final v = trim(n);
       return '$v ${v == '1' ? 'pc' : 'pcs'}';
+  }
+}
+
+/// Cantitatea dintr-o rețetă, pentru porția utilizatorului: „65 g”,
+/// „250 ml”, „1½ pcs”. Bucățile se rotunjesc la un sfert.
+String formatIngredient(double amount, Unit unit) {
+  switch (unit) {
+    case Unit.g:
+    case Unit.ml:
+      if (amount >= 1000) {
+        final big = unit == Unit.g ? 'kg' : 'L';
+        final v = (amount / 1000).toStringAsFixed(2);
+        return '${v.replaceFirst(RegExp(r'\.?0+$'), '')} $big';
+      }
+      final step = amount < 20 ? 1 : 5;
+      final r = math.max(step, (amount / step).round() * step);
+      return '$r ${unit.name}';
+    case Unit.pcs:
+      final quarters = math.max(1, (amount * 4).round());
+      final whole = quarters ~/ 4;
+      final frac = const ['', '¼', '½', '¾'][quarters % 4];
+      final text = whole == 0 ? frac : '$whole$frac';
+      return '$text ${quarters <= 4 ? 'pc' : 'pcs'}';
   }
 }

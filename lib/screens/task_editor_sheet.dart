@@ -1,9 +1,9 @@
 import 'package:cupertino_ui/cupertino_ui.dart';
-import 'package:flutter/services.dart';
 
 import '../models/task.dart';
 import '../theme/format.dart';
 import '../theme/health.dart';
+import '../services/haptics.dart';
 
 /// Rezultatul închiderii editorului.
 sealed class EditorResult {}
@@ -76,12 +76,12 @@ class _TaskEditorSheetState extends State<TaskEditorSheet> {
 
   void _togglePicker(_Picker p) {
     FocusScope.of(context).unfocus();
-    HapticFeedback.selectionClick();
+    Haptics.selection();
     setState(() => _picker = _picker == p ? _Picker.none : p);
   }
 
   void _setQuick(DateTime d) {
-    HapticFeedback.selectionClick();
+    Haptics.selection();
     setState(() {
       _dueAt = d;
       _picker = _Picker.none;
@@ -214,7 +214,7 @@ class _TaskEditorSheetState extends State<TaskEditorSheet> {
                         category: c,
                         selected: c == _category,
                         onTap: () {
-                          HapticFeedback.selectionClick();
+                          Haptics.selection();
                           setState(() => _category = c);
                         },
                       ),
@@ -410,7 +410,7 @@ class _TaskEditorSheetState extends State<TaskEditorSheet> {
             activeTrackColor: HealthColors.medicalBlue.resolveFrom(context),
             value: _remind,
             onChanged: (v) {
-              HapticFeedback.selectionClick();
+              Haptics.selection();
               setState(() => _remind = v);
             },
           ),

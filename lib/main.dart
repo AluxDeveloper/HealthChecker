@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:flutter_localizations/flutter_localizations.dart'
     show GlobalWidgetsLocalizations;
@@ -10,6 +12,7 @@ import 'screens/splash_screen.dart';
 import 'services/journey_store.dart';
 import 'services/notification_service.dart';
 import 'services/plan_store.dart';
+import 'services/recipe_repository.dart';
 import 'services/settings_store.dart';
 import 'services/supabase_task_remote.dart';
 import 'services/task_store.dart';
@@ -41,6 +44,8 @@ Future<void> main() async {
     SarciniApp(store: tasks, settings: settings, plan: plan, journey: journey),
   );
   await NotificationService.instance.init();
+  // Opțiunile de dietă din webapp (în fundal; aplicația merge și fără ele).
+  unawaited(RecipeRepository.load());
   await plan.load();
   await journey.load();
   await tasks.load();

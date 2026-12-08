@@ -2,9 +2,9 @@ import 'dart:math' as math;
 
 import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:flutter/scheduler.dart';
-import 'package:flutter/services.dart';
 
 import 'brain.dart';
+import '../services/haptics.dart';
 
 /// Cele trei culori ale sferei pentru o stare.
 @immutable
@@ -154,7 +154,7 @@ class _PresenceOrbState extends State<PresenceOrb>
   }
 
   void _tap() {
-    if (widget.haptics) HapticFeedback.lightImpact();
+    if (widget.haptics) Haptics.light();
     if (_motion) _ripples.add(_time.value);
     widget.onTap?.call();
   }
@@ -199,7 +199,7 @@ class _PresenceOrbState extends State<PresenceOrb>
             ? null
             : () {
                 _down = false;
-                if (widget.haptics) HapticFeedback.mediumImpact();
+                if (widget.haptics) Haptics.medium();
                 widget.onLongPress!();
               },
         child: orb,
@@ -292,10 +292,7 @@ class _OrbPainter extends CustomPainter {
     for (final (color, phase, sx, sy) in blobs) {
       final p =
           c +
-          Offset(
-                math.cos(t * sx + phase),
-                math.sin(t * sy + phase * 1.3),
-              ) *
+          Offset(math.cos(t * sx + phase), math.sin(t * sy + phase * 1.3)) *
               r *
               0.48;
       canvas.drawCircle(
@@ -303,10 +300,7 @@ class _OrbPainter extends CustomPainter {
         r * 0.95,
         Paint()
           ..shader = RadialGradient(
-            colors: [
-              color.withValues(alpha: 0.9),
-              color.withValues(alpha: 0),
-            ],
+            colors: [color.withValues(alpha: 0.9), color.withValues(alpha: 0)],
           ).createShader(Rect.fromCircle(center: p, radius: r * 0.95)),
       );
     }

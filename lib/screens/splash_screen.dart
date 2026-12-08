@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 
 import '../theme/health.dart';
 import '../widgets/heartbeat.dart';
+import '../services/haptics.dart';
 
 /// Ecranul de intrare: inima bate de două ori, undele pornesc din ea,
 /// linia EKG se desenează, apoi aplicația apare cu o tranziție lină.
@@ -49,7 +50,7 @@ class _SplashScreenState extends State<SplashScreen>
     super.initState();
     _beat.addStatusListener((s) {
       if (s == AnimationStatus.completed) {
-        HapticFeedback.lightImpact();
+        Haptics.light();
         _beat.forward(from: 0);
       }
     });

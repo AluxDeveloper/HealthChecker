@@ -1,8 +1,8 @@
 import 'package:cupertino_ui/cupertino_ui.dart';
-import 'package:flutter/services.dart';
 
 import '../companion/brain.dart';
 import '../companion/orb.dart';
+import '../services/haptics.dart';
 
 /// Respirație ghidată de un minut: sfera se umflă la inspir, stă la
 /// pauză și se strânge la expir (ritm 4 · 4 · 6, de 4 ori). Expirul mai
@@ -37,7 +37,7 @@ class _BreatheScreenState extends State<BreatheScreen>
         ..addListener(_onTick)
         ..addStatusListener((s) {
           if (s == AnimationStatus.completed) {
-            if (widget.haptics) HapticFeedback.mediumImpact();
+            if (widget.haptics) Haptics.medium();
             setState(() => _stage = _Stage.done);
           }
         });
@@ -71,7 +71,9 @@ class _BreatheScreenState extends State<BreatheScreen>
         cycle: cycle,
       );
     }
-    final k = Curves.easeInOut.transform((t - _inhale - _hold) / _exhale);
+    final k = Curves.easeInOut.transform(
+      ((t - _inhale - _hold) / _exhale).clamp(0.0, 1.0),
+    );
     return (
       phase: 2,
       left: (_cycle - t).ceil(),
@@ -85,13 +87,13 @@ class _BreatheScreenState extends State<BreatheScreen>
     if (p != _lastPhase) {
       _lastPhase = p;
       if (widget.haptics && _stage == _Stage.running) {
-        HapticFeedback.selectionClick();
+        Haptics.selection();
       }
     }
   }
 
   void _start() {
-    if (widget.haptics) HapticFeedback.lightImpact();
+    if (widget.haptics) Haptics.light();
     setState(() => _stage = _Stage.running);
     _c.forward(from: 0);
   }

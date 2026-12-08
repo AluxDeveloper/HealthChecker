@@ -1,9 +1,9 @@
 import 'package:cupertino_ui/cupertino_ui.dart';
-import 'package:flutter/services.dart';
 
 import '../models/task.dart';
 import '../theme/format.dart';
 import '../theme/health.dart';
+import '../services/haptics.dart';
 
 /// Card de sarcină în stilul aplicației Sănătate: eticheta colorată a
 /// categoriei sus, ora în dreapta, titlul mare dedesubt.
@@ -134,7 +134,7 @@ class _TaskTileState extends State<TaskTile> {
                             checked: task.done,
                             color: catColor,
                             onTap: () {
-                              HapticFeedback.mediumImpact();
+                              Haptics.medium();
                               widget.onToggle();
                             },
                           ),

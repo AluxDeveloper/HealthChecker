@@ -2,9 +2,11 @@ import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sarcini/companion/orb.dart';
 import 'package:sarcini/main.dart';
+import 'package:sarcini/models/diet.dart';
 import 'package:sarcini/models/journey.dart';
 import 'package:sarcini/models/settings.dart';
 import 'package:sarcini/screens/breathe_screen.dart';
+import 'package:sarcini/screens/diet_setup_screen.dart';
 import 'package:sarcini/screens/meals_screen.dart';
 import 'package:sarcini/screens/today_screen.dart';
 import 'package:sarcini/services/journey_store.dart';
@@ -119,35 +121,97 @@ void main() {
     expect(journey.unlocked.keys, contains(Achievement.hello));
   });
 
-  testWidgets('auto-plan → lista de cumpărături pe raioane', (tester) async {
+  testWidgets('generare plan → calendar → schimbare masă → cumpărături', (
+    tester,
+  ) async {
     await pumpApp(tester);
     await tester.tap(tab('Meals'));
     await tester.pumpAndSettle();
-    expect(find.text('Add breakfast'), findsOneWidget);
+    expect(find.text('YOUR DAILY TARGET'), findsOneWidget);
 
-    await tapAsync(tester, find.text('Auto-plan 7 days'));
-    expect(plan.plannedMeals(), 21);
-    expect(find.text('Add breakfast'), findsNothing);
+    // Configurarea: post intermitent, 2 mese + gustare, proteine, calorii.
+    await tester.tap(find.text('Generate diet plan'));
+    await tester.pumpAndSettle();
+    expect(find.text('Meals per day'), findsOneWidget);
+    await tester.tap(find.byType(CupertinoSwitch).first);
+    await tester.pumpAndSettle();
+    expect(find.text('First meal + second meal + snack'), findsOneWidget);
+    expect(find.text('Breakfast only'), findsNothing);
+    await tester.tap(find.byType(CupertinoSwitch).first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Breakfast + lunch + snack + dinner'));
+    await tester.pumpAndSettle();
+    final setup = scrollOf(find.byType(DietSetupScreen));
+    await tester.scrollUntilVisible(
+      find.text('120–130 g'),
+      250,
+      scrollable: setup,
+    );
+    await tester.drag(setup, const Offset(0, -200));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('120–130 g'));
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(
+      find.byType(CupertinoTextField),
+      250,
+      scrollable: setup,
+    );
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(CupertinoTextField), '900');
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Enter a value between'), findsOneWidget);
+    await tester.enterText(find.byType(CupertinoTextField), '2200');
+    await tester.pumpAndSettle();
+    await tapAsync(tester, find.text('Generate diet plan'));
 
-    await tester.tap(find.textContaining('Shopping list ('));
+    expect(settings.value.calorieTarget, 2200);
+    expect(settings.value.proteinGoal, 120);
+    expect(settings.value.diet.structure.slots, hasLength(4));
+    expect(plan.plannedMeals(), 28);
+    expect(find.text('Tomorrow'), findsOneWidget);
+    expect(find.text('Tap any meal to choose another option.'), findsOneWidget);
+
+    // Calendarul: apeși prânzul de azi și alegi altă opțiune.
+    final today = DateTime.now();
+    final before = plan.mealsOn(today).values.map((m) => m.recipeId).toSet();
+    await tester.tap(find.bySemanticsLabel(RegExp(r'^Lunch: ')).first);
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Best fit for your day'), findsOneWidget);
+    final other = find.descendant(
+      of: find.byType(ListView).last,
+      matching: find.text('Best fit'),
+    );
+    await tapAsync(tester, other.first);
+    final after = plan.mealsOn(today);
+    expect(after, hasLength(4));
+    expect(after.values.map((m) => m.recipeId).toSet(), isNot(before));
+
+    // Ziua în detaliu: rețeta cu cantitățile pentru porția ta.
+    await tester.tap(find.text('Day'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining(' / 2,200 kcal'), findsOneWidget);
+    await tester.tap(find.text('Mark eaten').first);
+    await tester.pumpAndSettle();
+    expect(plan.menuOn(today).where((m) => m.$2.eaten), hasLength(1));
+
+    await tester.tap(find.textContaining('Shopping ('));
     await tester.pumpAndSettle();
     expect(find.text('VEGETABLES'), findsOneWidget);
-
     final first = plan.shoppingList().toBuy.first;
     await tester.ensureVisible(find.text(first.name).first);
     await tapAsync(tester, find.text(first.name).first);
     expect(plan.bought, contains(first.key));
     await tester.scrollUntilVisible(
-      find.text('Done shopping · put it in the pantry'),
+      find.text('SPICES · OPTIONAL'),
       300,
       scrollable: scrollOf(find.byType(MealsScreen)),
     );
-    expect(find.text('Done shopping · put it in the pantry'), findsOneWidget);
+    expect(find.text('SPICES · OPTIONAL'), findsOneWidget);
 
-    // Today arată mesele de azi
+    // Today arată mesele de azi, cu numele și caloriile.
     await tester.tap(tab('Today'));
     await tester.pumpAndSettle();
-    final meal = plan.menuOn(DateTime.now()).first.$3.name;
+    final meal = plan.menuOn(DateTime.now()).last.$3.name;
     await tester.scrollUntilVisible(
       find.text(meal),
       200,
@@ -156,18 +220,51 @@ void main() {
     expect(find.text(meal), findsOneWidget);
   });
 
+  testWidgets('setări: caloriile și proteinele schimbă porțiile', (
+    tester,
+  ) async {
+    await tester.runAsync(() async {
+      await plan.load();
+      await plan.generateWeek(const AppSettings(calorieTarget: 2000));
+    });
+    await pumpApp(tester);
+    await tester.tap(tab('Settings'));
+    await tester.pumpAndSettle();
+    expect(find.text('2,000 kcal'), findsOneWidget);
+    expect(find.text('Average adult · add body details'), findsOneWidget);
+
+    await tester.tap(find.text('Calories per day'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(CupertinoTextField), '2600');
+    await tapAsync(tester, find.text('Save'));
+    expect(settings.value.calories, 2600);
+    final kcal = plan
+        .menuOn(DateTime.now())
+        .fold(0, (a, m) => a + m.$2.kcalOf(m.$3));
+    expect((kcal - 2600).abs(), lessThan(2600 * 0.1));
+
+    await tester.tap(find.text('Body details'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Add your age, height and weight'), findsOne);
+    await tester.tap(find.text('Very active'));
+    await tester.pumpAndSettle();
+    expect(settings.value.body.activity.name, 'active');
+  });
+
   testWidgets('setări: tema întunecată se aplică imediat', (tester) async {
     await pumpApp(tester);
     await tester.tap(tab('Settings'));
     await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Dark'));
+    await tester.pumpAndSettle();
     await tapAsync(tester, find.text('Dark'));
     expect(settings.value.theme, ThemePreference.dark);
-    final ctx = tester.element(find.text('Your name'));
+    final ctx = tester.element(find.text('Theme'));
     expect(CupertinoTheme.brightnessOf(ctx), Brightness.dark);
 
     await tapAsync(tester, find.text('Light'));
     expect(
-      CupertinoTheme.brightnessOf(tester.element(find.text('Your name'))),
+      CupertinoTheme.brightnessOf(tester.element(find.text('Theme'))),
       Brightness.light,
     );
   });
@@ -176,7 +273,8 @@ void main() {
     await pumpApp(tester);
     await tester.tap(tab('Progress'));
     await tester.pumpAndSettle();
-    expect(find.text('Balance score'), findsOneWidget);
+    expect(find.text('THIS WEEK'), findsOneWidget);
+    expect(find.text('Your week starts here'), findsOneWidget);
 
     await tester.tap(find.text('Weekly review'));
     await tester.pumpAndSettle();
@@ -200,7 +298,7 @@ void main() {
   ) async {
     await tester.runAsync(() async {
       await plan.load();
-      await plan.autoPlan();
+      await plan.generateWeek(const AppSettings());
     });
     await pumpApp(tester, motion: true);
     // atinge sfera (sfatul următor) și lasă animațiile să ruleze

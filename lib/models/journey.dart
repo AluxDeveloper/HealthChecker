@@ -9,6 +9,7 @@ class DayLog {
     this.mealsEaten = 0,
     this.mealsPlanned = 0,
     this.proteinEaten = 0,
+    this.kcalEaten = 0,
     this.checkedIn = false,
     this.mood,
     this.energy,
@@ -22,6 +23,9 @@ class DayLog {
 
   /// Proteine din mesele bifate ca mâncate (o porție de fiecare), în grame.
   final int proteinEaten;
+
+  /// Calorii din mesele bifate ca mâncate (cu porția utilizatorului).
+  final int kcalEaten;
   final bool checkedIn;
 
   /// 1 (rău) ... 5 (excelent).
@@ -54,6 +58,7 @@ class DayLog {
     int? mealsEaten,
     int? mealsPlanned,
     int? proteinEaten,
+    int? kcalEaten,
     bool? checkedIn,
     int? mood,
     int? energy,
@@ -64,6 +69,7 @@ class DayLog {
     mealsEaten: mealsEaten ?? this.mealsEaten,
     mealsPlanned: mealsPlanned ?? this.mealsPlanned,
     proteinEaten: proteinEaten ?? this.proteinEaten,
+    kcalEaten: kcalEaten ?? this.kcalEaten,
     checkedIn: checkedIn ?? this.checkedIn,
     mood: mood ?? this.mood,
     energy: energy ?? this.energy,
@@ -76,6 +82,7 @@ class DayLog {
     'me': mealsEaten,
     'mp': mealsPlanned,
     'pe': proteinEaten,
+    'ke': kcalEaten,
     'ci': checkedIn,
     'mood': mood,
     'energy': energy,
@@ -90,6 +97,7 @@ class DayLog {
       mealsEaten: n('me'),
       mealsPlanned: n('mp'),
       proteinEaten: n('pe'),
+      kcalEaten: n('ke'),
       checkedIn: (j['ci'] as bool?) ?? false,
       mood: (j['mood'] as num?)?.toInt(),
       energy: (j['energy'] as num?)?.toInt(),
@@ -100,20 +108,19 @@ class DayLog {
 
 /// Insignele care pot fi deblocate.
 enum Achievement {
-  hello('👋', 'First check-in', 'Complete your first daily check-in.'),
-  warmingUp('🔥', '3-day rhythm', 'Stay active three days in a row.'),
-  fullWeek('🗓️', 'Full week', 'Stay active seven days in a row.'),
-  habitHero('🦸', '30 days steady', 'Stay active thirty days in a row.'),
-  perfectDay('💯', 'Complete day', 'Finish everything planned for a day.'),
-  planner('🧑‍🍳', 'Week planned', 'Plan at least 14 meals for the next 7 days.'),
-  stockedUp('🛒', 'Groceries sorted', 'Tick off a whole shopping list.'),
-  proteinPro('💪', 'Protein target', 'Reach your protein goal in a day.'),
-  comeback('🌅', 'Back on track', 'Return after two quiet days.'),
-  reflective('🪞', 'First review', 'Finish a weekly review.');
+  hello('First check-in', 'Complete your first daily check-in.'),
+  warmingUp('3-day rhythm', 'Stay active three days in a row.'),
+  fullWeek('Full week', 'Stay active seven days in a row.'),
+  habitHero('30 days steady', 'Stay active thirty days in a row.'),
+  perfectDay('Complete day', 'Finish everything planned for a day.'),
+  planner('Week planned', 'Have meals planned for all of the next 7 days.'),
+  stockedUp('Groceries sorted', 'Tick off a whole shopping list.'),
+  proteinPro('Protein target', 'Reach your protein goal in a day.'),
+  comeback('Back on track', 'Return after two quiet days.'),
+  reflective('First review', 'Finish a weekly review.');
 
-  const Achievement(this.emoji, this.title, this.description);
+  const Achievement(this.title, this.description);
 
-  final String emoji;
   final String title;
   final String description;
 }

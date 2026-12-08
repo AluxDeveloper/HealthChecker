@@ -1,5 +1,4 @@
 import 'package:cupertino_ui/cupertino_ui.dart';
-import 'package:flutter/services.dart';
 
 import '../companion/orb.dart';
 import '../companion/brain.dart';
@@ -11,6 +10,7 @@ import '../services/settings_store.dart';
 import '../widgets/flair.dart';
 import '../widgets/heartbeat.dart';
 import 'today_screen.dart' show moodWords;
+import '../services/haptics.dart';
 
 /// Recenzia săptămânală ca „poveste” pe ecran întreg (în stilul Wrapped):
 /// pagini animate care avansează singure, apoi alegerea obiectivului pentru
@@ -69,7 +69,7 @@ class _WeekWrappedState extends State<WeekWrapped>
 
   void _go(int page) {
     if (page < 0 || page >= _pages) return;
-    if (widget.settings.value.haptics) HapticFeedback.selectionClick();
+    if (widget.settings.value.haptics) Haptics.selection();
     setState(() => _page = page);
     if (_motion && page < _pages - 1) {
       _c.forward(from: 0);
@@ -79,7 +79,7 @@ class _WeekWrappedState extends State<WeekWrapped>
   }
 
   Future<void> _finish() async {
-    if (widget.settings.value.haptics) HapticFeedback.heavyImpact();
+    if (widget.settings.value.haptics) Haptics.heavy();
     await widget.journey.completeReview(_focus);
     if (mounted) Navigator.of(context).pop();
   }
@@ -230,10 +230,7 @@ class _WeekWrappedState extends State<WeekWrapped>
               style: _h1,
             ),
             const SizedBox(height: 12),
-            Text(
-              '${md(first)} – ${md(last)}',
-              style: _body,
-            ),
+            Text('${md(first)} – ${md(last)}', style: _body),
             const SizedBox(height: 40),
             const Text(
               'Tap to continue',
@@ -331,9 +328,24 @@ class _WeekWrappedState extends State<WeekWrapped>
           children: [
             const Text('This week you…', style: _h1),
             const SizedBox(height: 30),
-            stat(1, CupertinoIcons.checkmark_circle, w.tasksDone, 'health tasks done'),
-            stat(3, CupertinoIcons.square_list, w.mealsEaten, 'planned meals eaten'),
-            stat(5, CupertinoIcons.waveform_path_ecg, w.checkIns, 'daily check-ins'),
+            stat(
+              1,
+              CupertinoIcons.checkmark_circle,
+              w.tasksDone,
+              'health tasks done',
+            ),
+            stat(
+              3,
+              CupertinoIcons.square_list,
+              w.mealsEaten,
+              'planned meals eaten',
+            ),
+            stat(
+              5,
+              CupertinoIcons.waveform_path_ecg,
+              w.checkIns,
+              'daily check-ins',
+            ),
             stat(7, CupertinoIcons.rosette, w.perfectDays, 'complete days'),
           ],
         );
@@ -410,10 +422,7 @@ class _WeekWrappedState extends State<WeekWrapped>
                   color: const Color(0x26FFFFFF),
                   borderRadius: BorderRadius.circular(16),
                 ),
-                child: Text(
-                  insight,
-                  style: _body.copyWith(fontSize: 15.5),
-                ),
+                child: Text(insight, style: _body.copyWith(fontSize: 15.5)),
               ),
           ],
         );
@@ -494,7 +503,7 @@ class _WeekWrappedState extends State<WeekWrapped>
                       focus: f,
                       selected: f == _focus,
                       onTap: () {
-                        if (s.haptics) HapticFeedback.selectionClick();
+                        if (s.haptics) Haptics.selection();
                         setState(() => _focus = f);
                       },
                     ),

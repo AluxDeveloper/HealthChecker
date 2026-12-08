@@ -1,36 +1,61 @@
 import 'nutrition.dart';
 
-/// O masă planificată într-o zi: ce rețetă, pentru câte porții, dacă a fost
-/// mâncată.
+/// O masă planificată într-o zi: ce rețetă, cât de mare e porția
+/// utilizatorului, pentru câte persoane se gătește și dacă a fost mâncată.
 class PlannedMeal {
   const PlannedMeal({
     required this.recipeId,
     this.servings = 1,
+    this.portion = 1,
     this.eaten = false,
   });
 
   final String recipeId;
 
-  /// Porții gătite (pentru toată casa); utilizatorul mănâncă una.
+  /// Câte persoane mănâncă (utilizatorul + restul casei).
   final int servings;
+
+  /// Porția utilizatorului față de rețeta standard (1.2 = cu 20% mai mult),
+  /// calculată ca să atingă caloriile zilei. Ceilalți mănâncă o porție
+  /// standard.
+  final double portion;
   final bool eaten;
 
-  PlannedMeal copyWith({String? recipeId, int? servings, bool? eaten}) =>
-      PlannedMeal(
-        recipeId: recipeId ?? this.recipeId,
-        servings: servings ?? this.servings,
-        eaten: eaten ?? this.eaten,
-      );
+  static const minPortion = 0.5;
+  static const maxPortion = 2.5;
+
+  /// Cât se gătește, în porții standard (pentru lista de cumpărături).
+  double get cookedPortions => portion + (servings - 1);
+
+  int kcalOf(Recipe r) => (r.kcal * portion).round();
+  int proteinOf(Recipe r) => (r.protein * portion).round();
+
+  PlannedMeal copyWith({
+    String? recipeId,
+    int? servings,
+    double? portion,
+    bool? eaten,
+  }) => PlannedMeal(
+    recipeId: recipeId ?? this.recipeId,
+    servings: servings ?? this.servings,
+    portion: portion ?? this.portion,
+    eaten: eaten ?? this.eaten,
+  );
 
   Map<String, dynamic> toJson() => {
     'recipe': recipeId,
     'servings': servings,
+    'portion': portion,
     'eaten': eaten,
   };
 
   factory PlannedMeal.fromJson(Map<String, dynamic> json) => PlannedMeal(
     recipeId: json['recipe'] as String,
-    servings: (json['servings'] as num?)?.toInt() ?? 1,
+    servings: ((json['servings'] as num?)?.toInt() ?? 1).clamp(1, 12),
+    portion: ((json['portion'] as num?)?.toDouble() ?? 1).clamp(
+      minPortion,
+      maxPortion,
+    ),
     eaten: (json['eaten'] as bool?) ?? false,
   );
 }

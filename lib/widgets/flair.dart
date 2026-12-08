@@ -1,7 +1,9 @@
 import 'dart:math' as math;
 
 import 'package:cupertino_ui/cupertino_ui.dart';
+
 import '../models/nutrition.dart';
+import '../theme/health.dart';
 
 /// Card rotunjit, în culorile sistemului (deschis/închis).
 class AppCard extends StatelessWidget {
@@ -409,103 +411,6 @@ class _MoodPainter extends CustomPainter {
   bool shouldRepaint(_MoodPainter old) => old.progress != progress;
 }
 
-/// Hartă de căldură a zilelor (ca la GitHub): fiecare pătrățel e o zi,
-/// colorat după cât din plan a fost respectat. Apar pe rând.
-class ActivityHeatmap extends StatelessWidget {
-  const ActivityHeatmap({
-    super.key,
-    required this.scores,
-    required this.color,
-    this.weeks = 12,
-  });
-
-  /// Scorurile (0..1 sau null = fără date), de la cea mai veche la azi;
-  /// lungimea = weeks * 7, aliniat pe săptămâni (prima coloană începe luni).
-  final List<double?> scores;
-  final Color color;
-  final int weeks;
-
-  @override
-  Widget build(BuildContext context) {
-    final empty = CupertinoColors.systemFill.resolveFrom(context);
-    return TweenAnimationBuilder<double>(
-      tween: Tween(begin: 0, end: 1),
-      duration: const Duration(milliseconds: 1200),
-      builder: (context, v, _) => LayoutBuilder(
-        builder: (context, c) {
-          const gap = 4.0;
-          final cell = math.min((c.maxWidth - gap * (weeks - 1)) / weeks, 22.0);
-          return SizedBox(
-            height: cell * 7 + gap * 6,
-            child: CustomPaint(
-              size: Size(c.maxWidth, cell * 7 + gap * 6),
-              painter: _HeatPainter(scores, color, empty, cell, gap, weeks, v),
-            ),
-          );
-        },
-      ),
-    );
-  }
-}
-
-class _HeatPainter extends CustomPainter {
-  _HeatPainter(
-    this.scores,
-    this.color,
-    this.empty,
-    this.cell,
-    this.gap,
-    this.weeks,
-    this.progress,
-  );
-
-  final List<double?> scores;
-  final Color color;
-  final Color empty;
-  final double cell;
-  final double gap;
-  final int weeks;
-  final double progress;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final total = scores.length;
-    final width = weeks * cell + (weeks - 1) * gap;
-    final x0 = (size.width - width) / 2;
-    for (var i = 0; i < total; i++) {
-      final col = i ~/ 7;
-      final row = i % 7;
-      final appear = ((progress * (weeks + 3)) - col).clamp(0.0, 1.0);
-      if (appear <= 0) continue;
-      final s = scores[i];
-      final c = s == null || s <= 0
-          ? empty
-          : Color.lerp(color.withValues(alpha: 0.28), color, s.clamp(0, 1))!;
-      final rect = Rect.fromLTWH(
-        x0 + col * (cell + gap),
-        row * (cell + gap),
-        cell,
-        cell,
-      );
-      canvas.drawRRect(
-        RRect.fromRectAndRadius(
-          Rect.fromCenter(
-            center: rect.center,
-            width: cell * appear,
-            height: cell * appear,
-          ),
-          Radius.circular(cell * 0.28),
-        ),
-        Paint()..color = c,
-      );
-    }
-  }
-
-  @override
-  bool shouldRepaint(_HeatPainter old) =>
-      old.progress != progress || old.scores != scores;
-}
-
 /// Indicator compact: etichetă, valoare mare și o bară subțire de progres.
 class MetricTile extends StatelessWidget {
   const MetricTile({
@@ -737,6 +642,79 @@ class RecipeMark extends StatelessWidget {
             fontWeight: FontWeight.w700,
             color: c,
           ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Filtru care se aprinde la apăsare (ex. „High protein”).
+class FilterPill extends StatelessWidget {
+  const FilterPill({
+    super.key,
+    required this.label,
+    required this.on,
+    required this.onTap,
+  });
+
+  final String label;
+  final bool on;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final accent = HealthColors.crimson.resolveFrom(context);
+    return Semantics(
+      button: true,
+      selected: on,
+      child: GestureDetector(
+        onTap: onTap,
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 200),
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+          decoration: BoxDecoration(
+            color: on
+                ? accent
+                : CupertinoColors.tertiarySystemFill.resolveFrom(context),
+            borderRadius: BorderRadius.circular(20),
+          ),
+          child: Text(
+            label,
+            style: TextStyle(
+              fontSize: 14,
+              fontWeight: FontWeight.w600,
+              color: on
+                  ? CupertinoColors.white
+                  : CupertinoColors.label.resolveFrom(context),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Etichetă mică colorată („Best fit”, „Current”).
+class Tag extends StatelessWidget {
+  const Tag(this.text, {super.key, required this.color});
+
+  final String text;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.12),
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: Text(
+        text,
+        style: TextStyle(
+          fontSize: 11.5,
+          fontWeight: FontWeight.w600,
+          color: color,
         ),
       ),
     );

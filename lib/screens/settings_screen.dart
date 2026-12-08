@@ -1,37 +1,116 @@
+import 'dart:convert';
+
 import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:flutter/services.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
-import '../companion/orb.dart';
 import '../companion/brain.dart';
+import '../companion/orb.dart';
 import '../companion/persona.dart';
+import '../config/app_info.dart';
 import '../models/day.dart';
+import '../models/diet.dart';
 import '../models/settings.dart';
+import '../services/haptics.dart';
 import '../services/journey_store.dart';
+import '../services/notification_service.dart';
 import '../services/plan_store.dart';
 import '../services/settings_store.dart';
 import '../theme/health.dart';
+import '../widgets/sheets.dart';
+import 'body_profile_screen.dart';
+import 'diet_setup_screen.dart';
 
-/// Setările: profil, avatar, aspect (temă deschisă/închisă, animații),
-/// notificări, obiectivul săptămânii și datele.
-class SettingsScreen extends StatelessWidget {
+/// Setările: profil, nutriție și planul de mese, asistent, aspect,
+/// notificări, obiectiv, date și despre aplicație.
+class SettingsScreen extends StatefulWidget {
   const SettingsScreen({
     super.key,
     required this.settings,
     required this.plan,
     required this.journey,
+    this.permissions,
   });
 
   final SettingsStore settings;
   final PlanStore plan;
   final JourneyStore journey;
 
+  /// Permisiunea de notificări a sistemului (`null` în teste).
+  final NotificationPermissions? permissions;
+
+  @override
+  State<SettingsScreen> createState() => _SettingsScreenState();
+}
+
+class _SettingsScreenState extends State<SettingsScreen> {
+  bool? _notificationsAllowed;
+  late final AppLifecycleListener _lifecycle;
+
+  SettingsStore get settings => widget.settings;
+  PlanStore get plan => widget.plan;
+
+  @override
+  void initState() {
+    super.initState();
+    _checkPermission();
+    // După ce utilizatorul vine înapoi din Setările telefonului.
+    _lifecycle = AppLifecycleListener(onResume: _checkPermission);
+  }
+
+  @override
+  void dispose() {
+    _lifecycle.dispose();
+    super.dispose();
+  }
+
+  Future<void> _checkPermission() async {
+    final allowed = await widget.permissions?.granted();
+    if (mounted && allowed != _notificationsAllowed) {
+      setState(() => _notificationsAllowed = allowed);
+    }
+  }
+
+  Future<void> _askPermission() async {
+    final allowed = await widget.permissions?.request();
+    if (!mounted) return;
+    setState(() => _notificationsAllowed = allowed);
+    if (allowed == false) {
+      await showCupertinoDialog<void>(
+        context: context,
+        builder: (context) => CupertinoAlertDialog(
+          title: const Text('Notifications are off'),
+          content: const Text(
+            'Open your phone’s Settings, find Tasks and allow notifications. '
+            'Reminders start working right away.',
+          ),
+          actions: [
+            CupertinoDialogAction(
+              isDefaultAction: true,
+              onPressed: () => Navigator.pop(context),
+              child: const Text('OK'),
+            ),
+          ],
+        ),
+      );
+    }
+  }
+
   Future<void> _set(AppSettings Function(AppSettings) f) {
-    if (settings.value.haptics) HapticFeedback.selectionClick();
+    Haptics.selection();
     return settings.update(f);
   }
 
-  Future<String?> _askText(
-    BuildContext context, {
+  /// Schimbă țintele și potrivește porțiile meselor deja planificate.
+  Future<void> _setTargets(AppSettings Function(AppSettings) f) async {
+    await _set(f);
+    final n = await plan.refitPortions(settings.value);
+    if (mounted && n > 0) {
+      showToast(context, 'Portions of $n planned meals updated.');
+    }
+  }
+
+  Future<String?> _askText({
     required String title,
     required String initial,
     required String placeholder,
@@ -48,6 +127,7 @@ class SettingsScreen extends StatelessWidget {
             autofocus: true,
             placeholder: placeholder,
             textCapitalization: TextCapitalization.words,
+            maxLength: 30,
           ),
         ),
         actions: [
@@ -62,14 +142,115 @@ class SettingsScreen extends StatelessWidget {
           ),
         ],
       ),
+    ).whenComplete(c.dispose);
+  }
+
+  Future<void> _editCalories() async {
+    final s = settings.value;
+    final c = TextEditingController(text: '${s.calories}');
+    final result = await showCupertinoDialog<int?>(
+      context: context,
+      builder: (context) => CupertinoAlertDialog(
+        title: const Text('Calories per day'),
+        content: Column(
+          children: [
+            const SizedBox(height: 6),
+            Text(
+              'Recommended: ${thousands(s.recommendedCalories)} kcal'
+              '${s.body.complete ? '' : ' (average adult)'}',
+            ),
+            const SizedBox(height: 10),
+            CupertinoTextField(
+              controller: c,
+              autofocus: true,
+              keyboardType: TextInputType.number,
+              inputFormatters: [
+                FilteringTextInputFormatter.digitsOnly,
+                LengthLimitingTextInputFormatter(4),
+              ],
+              suffix: const Padding(
+                padding: EdgeInsets.only(right: 8),
+                child: Text('kcal'),
+              ),
+            ),
+          ],
+        ),
+        actions: [
+          CupertinoDialogAction(
+            onPressed: () => Navigator.pop(context, -1),
+            child: const Text('Use recommended'),
+          ),
+          CupertinoDialogAction(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Cancel'),
+          ),
+          CupertinoDialogAction(
+            isDefaultAction: true,
+            onPressed: () => Navigator.pop(context, int.tryParse(c.text) ?? 0),
+            child: const Text('Save'),
+          ),
+        ],
+      ),
+    );
+    c.dispose();
+    if (result == null || !mounted) return;
+    if (result == -1) {
+      await _setTargets((s) => s.copyWith(calorieTarget: () => null));
+      return;
+    }
+    if (result < NutritionModel.minCalories ||
+        result > NutritionModel.maxCalories) {
+      showToast(
+        context,
+        'Choose between ${thousands(NutritionModel.minCalories)} and '
+        '${thousands(NutritionModel.maxCalories)} kcal.',
+      );
+      return;
+    }
+    final recommended = settings.value.recommendedCalories;
+    await _setTargets(
+      (s) => s.copyWith(
+        calorieTarget: () => result == recommended ? null : result,
+      ),
     );
   }
 
-  Future<void> _pickTime(BuildContext context, AppSettings s) async {
+  Future<void> _pickProtein() async {
+    const steps = NutritionModel.proteinSteps;
+    final s = settings.value;
+    var index = steps.indexWhere((p) => p >= s.proteinGoal);
+    if (index == -1) index = steps.length - 1;
+    final recommended = NutritionModel.recommendedProtein(s.body);
+    await showCupertinoModalPopup<void>(
+      context: context,
+      builder: (context) => PickerSheet(
+        title: 'Protein per day',
+        child: CupertinoPicker(
+          itemExtent: 36,
+          scrollController: FixedExtentScrollController(initialItem: index),
+          onSelectedItemChanged: (i) => index = i,
+          children: [
+            for (final p in steps)
+              Center(
+                child: Text(
+                  '${NutritionModel.proteinRange(p)}'
+                  '${p == recommended ? '  · recommended' : ''}',
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+    if (steps[index] != settings.value.proteinGoal) {
+      await _setTargets((s) => s.copyWith(proteinGoal: steps[index]));
+    }
+  }
+
+  Future<void> _pickTime(AppSettings s) async {
     var picked = DateTime(2024, 1, 1, s.checkInHour, s.checkInMinute);
     await showCupertinoModalPopup<void>(
       context: context,
-      builder: (context) => _PickerSheet(
+      builder: (context) => PickerSheet(
         title: 'Check-in reminder',
         child: CupertinoDatePicker(
           mode: CupertinoDatePickerMode.time,
@@ -84,11 +265,11 @@ class SettingsScreen extends StatelessWidget {
     );
   }
 
-  Future<void> _pickWeekday(BuildContext context, AppSettings s) async {
+  Future<void> _pickWeekday(AppSettings s) async {
     var day = s.reviewWeekday;
     await showCupertinoModalPopup<void>(
       context: context,
-      builder: (context) => _PickerSheet(
+      builder: (context) => PickerSheet(
         title: 'Weekly review day',
         child: CupertinoPicker(
           itemExtent: 36,
@@ -101,7 +282,7 @@ class SettingsScreen extends StatelessWidget {
     await _set((s) => s.copyWith(reviewWeekday: day));
   }
 
-  Future<void> _pickFocus(BuildContext context) async {
+  Future<void> _pickFocus() async {
     final f = await showCupertinoModalPopup<WeeklyFocus>(
       context: context,
       builder: (context) => CupertinoActionSheet(
@@ -123,11 +304,12 @@ class SettingsScreen extends StatelessWidget {
     if (f != null) await _set((s) => s.copyWith(focus: f));
   }
 
-  Future<void> _confirm(
-    BuildContext context, {
+  Future<void> _confirm({
     required String title,
     required String message,
-    required Future<void> Function() action,
+    required String action,
+    required Future<void> Function() run,
+    required String done,
   }) async {
     final ok = await showCupertinoDialog<bool>(
       context: context,
@@ -142,14 +324,45 @@ class SettingsScreen extends StatelessWidget {
           CupertinoDialogAction(
             isDestructiveAction: true,
             onPressed: () => Navigator.pop(context, true),
-            child: const Text('Reset'),
+            child: Text(action),
           ),
         ],
       ),
     );
     if (ok ?? false) {
-      HapticFeedback.heavyImpact();
-      await action();
+      Haptics.heavy();
+      await run();
+      if (mounted) showToast(context, done);
+    }
+  }
+
+  /// Toate datele salvate pe telefon, ca text (JSON), în clipboard.
+  Future<void> _export() async {
+    final prefs = await SharedPreferences.getInstance();
+    final data = <String, dynamic>{
+      'app': 'Tasks',
+      'version': appVersion,
+      'exportedAt': DateTime.now().toIso8601String(),
+    };
+    for (final key in const [
+      'settings_v1',
+      'plan_v1',
+      'journey_v1',
+      'tasks_v1',
+    ]) {
+      final raw = prefs.getString(key);
+      if (raw == null) continue;
+      try {
+        data[key.replaceAll('_v1', '')] = jsonDecode(raw);
+      } catch (_) {
+        data[key] = raw;
+      }
+    }
+    await Clipboard.setData(
+      ClipboardData(text: const JsonEncoder.withIndent('  ').convert(data)),
+    );
+    if (mounted) {
+      showToast(context, 'Your data is copied. Paste it into a note or email.');
     }
   }
 
@@ -163,6 +376,8 @@ class SettingsScreen extends StatelessWidget {
         builder: (context, _) {
           final s = settings.value;
           String two(int n) => n.toString().padLeft(2, '0');
+          final diet = s.diet;
+          final notificationsOff = _notificationsAllowed == false;
           return CustomScrollView(
             slivers: [
               CupertinoSliverNavigationBar(
@@ -187,7 +402,6 @@ class SettingsScreen extends StatelessWidget {
                         trailing: const CupertinoListTileChevron(),
                         onTap: () async {
                           final v = await _askText(
-                            context,
                             title: 'Your name',
                             initial: s.userName,
                             placeholder: 'Name',
@@ -201,35 +415,92 @@ class SettingsScreen extends StatelessWidget {
                       ),
                       CupertinoListTile(
                         leading: const _Icon(
+                          CupertinoIcons.person_crop_rectangle_fill,
+                          Color(0xFF1D5FA8),
+                        ),
+                        title: const Text('Body details'),
+                        subtitle: Text(s.body.summary),
+                        trailing: const CupertinoListTileChevron(),
+                        onTap: () => Navigator.of(context).push(
+                          CupertinoPageRoute<void>(
+                            builder: (_) =>
+                                BodyProfileScreen(settings: settings),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  CupertinoListSection.insetGrouped(
+                    header: const Text('Nutrition'),
+                    footer: const _Footer(
+                      'Changing calories or protein also updates the portions '
+                      'of meals you have already planned.',
+                    ),
+                    children: [
+                      CupertinoListTile(
+                        leading: const _Icon(
                           CupertinoIcons.flame_fill,
-                          Color(0xFFFF9F43),
+                          Color(0xFFE8730C),
                         ),
-                        title: const Text('Daily protein goal'),
-                        trailing: _Stepper(
-                          text: '${s.proteinGoal} g',
-                          onMinus: s.proteinGoal <= 40
-                              ? null
-                              : () => _set(
-                                  (s) => s.copyWith(
-                                    proteinGoal: s.proteinGoal - 5,
-                                  ),
-                                ),
-                          onPlus: s.proteinGoal >= 250
-                              ? null
-                              : () => _set(
-                                  (s) => s.copyWith(
-                                    proteinGoal: s.proteinGoal + 5,
-                                  ),
-                                ),
+                        title: const Text('Calories per day'),
+                        subtitle: Text(
+                          s.calorieTarget == null
+                              ? (s.body.complete
+                                    ? 'Recommended for you'
+                                    : 'Average adult · add body details')
+                              : 'Set by you',
                         ),
+                        additionalInfo: Text('${thousands(s.calories)} kcal'),
+                        trailing: const CupertinoListTileChevron(),
+                        onTap: _editCalories,
+                      ),
+                      CupertinoListTile(
+                        leading: const _Icon(
+                          CupertinoIcons.bolt_fill,
+                          Color(0xFF1D5FA8),
+                        ),
+                        title: const Text('Protein per day'),
+                        additionalInfo: Text(
+                          NutritionModel.proteinRange(s.proteinGoal),
+                        ),
+                        trailing: const CupertinoListTileChevron(),
+                        onTap: _pickProtein,
+                      ),
+                      CupertinoListTile(
+                        leading: const _Icon(
+                          CupertinoIcons.calendar_today,
+                          Color(0xFF0E7C7B),
+                        ),
+                        title: const Text('Meal plan'),
+                        subtitle: Text(
+                          [
+                            if (diet.fasting) '${diet.window.label} fasting',
+                            diet.structure.label,
+                          ].join(' · '),
+                        ),
+                        trailing: const CupertinoListTileChevron(),
+                        onTap: () async {
+                          final r = await openDietSetup(
+                            context,
+                            settings: settings,
+                            plan: plan,
+                          );
+                          if (!context.mounted || r == null) return;
+                          showToast(
+                            context,
+                            r == DietSetupResult.generated
+                                ? 'Your new plan is ready in Meals.'
+                                : 'Plan preferences saved.',
+                          );
+                        },
                       ),
                       CupertinoListTile(
                         leading: const _Icon(
                           CupertinoIcons.person_2_fill,
-                          Color(0xFF0E7C7B),
+                          Color(0xFF5B6B7F),
                         ),
                         title: const Text('People eating'),
-                        subtitle: const Text('Default servings when planning'),
+                        subtitle: const Text('For cooking and shopping'),
                         trailing: _Stepper(
                           text: '${s.household}',
                           onMinus: s.household <= 1
@@ -244,13 +515,29 @@ class SettingsScreen extends StatelessWidget {
                                 ),
                         ),
                       ),
+                      CupertinoListTile(
+                        leading: const _Icon(
+                          CupertinoIcons.sparkles,
+                          Color(0xFF8E6C3A),
+                        ),
+                        title: const Text('Spices in shopping list'),
+                        subtitle: const Text('Shown as optional'),
+                        trailing: CupertinoSwitch(
+                          value: diet.includeSpices,
+                          onChanged: (v) => _set(
+                            (s) => s.copyWith(
+                              diet: s.diet.copyWith(includeSpices: v),
+                            ),
+                          ),
+                        ),
+                      ),
                     ],
                   ),
                   CupertinoListSection.insetGrouped(
                     header: const Text('Assistant'),
                     footer: _Footer(
-                      '${s.companionName} never speaks out loud. Short suggestions '
-                      'appear next to it, based on your real day.',
+                      '${s.companionName} never speaks out loud. Short '
+                      'suggestions appear next to it, based on your real day.',
                     ),
                     children: [
                       CupertinoListTile(
@@ -263,7 +550,6 @@ class SettingsScreen extends StatelessWidget {
                         trailing: const CupertinoListTileChevron(),
                         onTap: () async {
                           final v = await _askText(
-                            context,
                             title: 'Name your assistant',
                             initial: s.companionName,
                             placeholder: Persona.defaultName,
@@ -353,6 +639,7 @@ class SettingsScreen extends StatelessWidget {
                           Color(0xFF8E8E93),
                         ),
                         title: const Text('Haptics'),
+                        subtitle: const Text('Light vibration when you tap'),
                         trailing: CupertinoSwitch(
                           value: s.haptics,
                           onChanged: (v) => _set((s) => s.copyWith(haptics: v)),
@@ -362,11 +649,24 @@ class SettingsScreen extends StatelessWidget {
                   ),
                   CupertinoListSection.insetGrouped(
                     header: const Text('Notifications'),
-                    footer: _Footer(
-                      'Reminders are personal: they use your plan, your streak and '
-                      'your weekly focus, not generic messages.',
+                    footer: const _Footer(
+                      'Reminders are personal: they use your plan, your streak '
+                      'and your weekly focus, not generic messages.',
                     ),
                     children: [
+                      if (notificationsOff)
+                        CupertinoListTile(
+                          leading: const _Icon(
+                            CupertinoIcons.exclamationmark_triangle_fill,
+                            Color(0xFFFF9500),
+                          ),
+                          title: const Text('Notifications are off'),
+                          subtitle: const Text(
+                            'Tap to allow them, or enable them in Settings',
+                          ),
+                          trailing: const CupertinoListTileChevron(),
+                          onTap: _askPermission,
+                        ),
                       CupertinoListTile(
                         leading: _Icon(
                           CupertinoIcons.bell_fill,
@@ -387,16 +687,16 @@ class SettingsScreen extends StatelessWidget {
                             '${two(s.checkInHour)}:${two(s.checkInMinute)}',
                           ),
                           trailing: const CupertinoListTileChevron(),
-                          onTap: () => _pickTime(context, s),
+                          onTap: () => _pickTime(s),
                         ),
                       CupertinoListTile(
                         leading: const _Icon(
                           CupertinoIcons.lightbulb_fill,
                           Color(0xFFFFB238),
                         ),
-                        title: const Text('Smart nudges'),
+                        title: const Text('Meal & protein reminders'),
                         subtitle: const Text(
-                          '“Had your protein today?”, dinner prep',
+                          'Protein check, time to start cooking',
                         ),
                         trailing: CupertinoSwitch(
                           value: s.smartNudges,
@@ -424,7 +724,7 @@ class SettingsScreen extends StatelessWidget {
                             '${weekdayNames[s.reviewWeekday - 1]}, 19:00',
                           ),
                           trailing: const CupertinoListTileChevron(),
-                          onTap: () => _pickWeekday(context, s),
+                          onTap: () => _pickWeekday(s),
                         ),
                     ],
                   ),
@@ -437,17 +737,26 @@ class SettingsScreen extends StatelessWidget {
                         subtitle: Text(s.focus.description),
                         additionalInfo: Text(s.focus.label),
                         trailing: const CupertinoListTileChevron(),
-                        onTap: () => _pickFocus(context),
+                        onTap: _pickFocus,
                       ),
                     ],
                   ),
                   CupertinoListSection.insetGrouped(
-                    header: const Text('Data'),
-                    footer: _Footer(
+                    header: const Text('Your data'),
+                    footer: const _Footer(
                       'Meal plan, pantry and progress are stored on this phone. '
                       'Tasks are also backed up in the cloud.',
                     ),
                     children: [
+                      CupertinoListTile(
+                        leading: const _Icon(
+                          CupertinoIcons.square_arrow_up,
+                          Color(0xFF1D5FA8),
+                        ),
+                        title: const Text('Export my data'),
+                        subtitle: const Text('Copies everything as text'),
+                        onTap: _export,
+                      ),
                       CupertinoListTile(
                         leading: const _Icon(
                           CupertinoIcons.cart_fill_badge_minus,
@@ -455,10 +764,13 @@ class SettingsScreen extends StatelessWidget {
                         ),
                         title: const Text('Reset meal plan & pantry'),
                         onTap: () => _confirm(
-                          context,
                           title: 'Reset meal plan?',
-                          message: 'All planned meals, the pantry and the shopping list are removed.',
-                          action: plan.resetAll,
+                          message:
+                              'All planned meals, the pantry and the shopping '
+                              'list are removed. Your preferences stay.',
+                          action: 'Reset',
+                          run: plan.resetAll,
+                          done: 'Meal plan and pantry cleared.',
                         ),
                       ),
                       CupertinoListTile(
@@ -468,24 +780,29 @@ class SettingsScreen extends StatelessWidget {
                         ),
                         title: const Text('Reset progress'),
                         subtitle: const Text(
-                          'Check-ins, streaks, badges, garden',
+                          'Check-ins, streaks and milestones',
                         ),
                         onTap: () => _confirm(
-                          context,
                           title: 'Reset progress?',
-                          message: 'Your garden goes back to a seed. This can’t be undone.',
-                          action: journey.resetAll,
+                          message:
+                              'Your history, streaks and milestones are '
+                              'deleted. This can’t be undone.',
+                          action: 'Reset',
+                          run: widget.journey.resetAll,
+                          done: 'Progress reset.',
                         ),
                       ),
                     ],
                   ),
                   Padding(
-                    padding: const EdgeInsets.fromLTRB(20, 4, 20, 40),
+                    padding: const EdgeInsets.fromLTRB(32, 4, 32, 40),
                     child: Text(
-                      'Tasks ❤️ · version 2.0',
+                      'Tasks · version $appVersion\n'
+                      'Nutrition values are estimates and not medical advice.',
                       textAlign: TextAlign.center,
                       style: TextStyle(
                         fontSize: 13,
+                        height: 1.4,
                         color: CupertinoColors.tertiaryLabel.resolveFrom(
                           context,
                         ),
@@ -557,7 +874,7 @@ class _Stepper extends StatelessWidget {
           child: const Icon(CupertinoIcons.minus_circle, semanticLabel: 'Less'),
         ),
         SizedBox(
-          width: 50,
+          width: 40,
           child: Text(
             text,
             textAlign: TextAlign.center,
@@ -575,51 +892,6 @@ class _Stepper extends StatelessWidget {
           child: const Icon(CupertinoIcons.plus_circle, semanticLabel: 'More'),
         ),
       ],
-    );
-  }
-}
-
-class _PickerSheet extends StatelessWidget {
-  const _PickerSheet({required this.title, required this.child});
-
-  final String title;
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      height: 300,
-      decoration: BoxDecoration(
-        color: CupertinoColors.systemBackground.resolveFrom(context),
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(18)),
-      ),
-      child: SafeArea(
-        top: false,
-        child: Column(
-          children: [
-            Row(
-              children: [
-                const SizedBox(width: 20),
-                Expanded(
-                  child: Text(
-                    title,
-                    style: TextStyle(
-                      fontSize: 17,
-                      fontWeight: FontWeight.w700,
-                      color: CupertinoColors.label.resolveFrom(context),
-                    ),
-                  ),
-                ),
-                CupertinoButton(
-                  onPressed: () => Navigator.pop(context),
-                  child: const Text('Done'),
-                ),
-              ],
-            ),
-            Expanded(child: child),
-          ],
-        ),
-      ),
     );
   }
 }
@@ -697,7 +969,7 @@ class _AboutCompanionState extends State<_AboutCompanion> {
                 for (final m in AvatarMood.values)
                   GestureDetector(
                     onTap: () {
-                      if (s.haptics) HapticFeedback.selectionClick();
+                      if (s.haptics) Haptics.selection();
                       setState(() => _mood = m);
                     },
                     child: AnimatedContainer(
