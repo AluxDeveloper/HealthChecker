@@ -343,7 +343,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
   Future<void> _export() async {
     final prefs = await SharedPreferences.getInstance();
     final data = <String, dynamic>{
-      'app': 'Tasks',
+      'app': 'Vita',
       'version': appVersion,
       'exportedAt': DateTime.now().toIso8601String(),
     };
@@ -363,6 +363,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
         data[key] = raw;
       }
     }
+    final hidden = prefs.getStringList('hidden_recipes_v1');
+    if (hidden != null && hidden.isNotEmpty) data['hidden_recipes'] = hidden;
     await Clipboard.setData(
       ClipboardData(text: const JsonEncoder.withIndent('  ').convert(data)),
     );
@@ -820,7 +822,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   Padding(
                     padding: const EdgeInsets.fromLTRB(32, 4, 32, 40),
                     child: Text(
-                      'Tasks · version $appVersion\n'
+                      'Vita · version $appVersion\n'
                       'Nutrition values are estimates and not medical advice.',
                       textAlign: TextAlign.center,
                       style: TextStyle(

@@ -1406,7 +1406,9 @@ abstract final class Recipes {
 
   static List<Recipe> _remote = const [];
   static List<Recipe> _custom = const [];
+  static Set<String> _hidden = const {};
   static List<Recipe>? _all;
+  static List<Recipe>? _available;
   static Map<String, Recipe>? _byId;
 
   /// Crește când se schimbă lista (rețete noi din webapp sau ale tale).
@@ -1428,6 +1430,23 @@ abstract final class Recipes {
   /// Rețetele create de utilizator.
   static List<Recipe> get custom => _custom;
 
+  /// Rețetele eliminate de utilizator: nu mai intră în plan, alternative
+  /// sau liste, dar mesele deja planificate cu ele se văd în continuare.
+  static Set<String> get hidden => _hidden;
+
+  static bool isHidden(String id) => _hidden.contains(id);
+
+  /// Rețetele din care se poate alege (fără cele eliminate).
+  static List<Recipe> get available => _available ??= [
+    for (final r in all)
+      if (!_hidden.contains(r.id)) r,
+  ];
+
+  static void setHidden(Set<String> ids) {
+    _hidden = Set.unmodifiable(ids);
+    _changed();
+  }
+
   /// Rețetele venite din tabelul `diet_options`.
   static void setRemote(List<Recipe> recipes) {
     _remote = List.unmodifiable(recipes.where((r) => !r.custom));
@@ -1442,12 +1461,13 @@ abstract final class Recipes {
 
   static void _changed() {
     _all = null;
+    _available = null;
     _byId = null;
     revision.value++;
   }
 
   static List<Recipe> forSlot(MealSlot slot) =>
-      all.where((r) => r.slots.contains(slot)).toList();
+      available.where((r) => r.slots.contains(slot)).toList();
 
   /// Toate ingredientele cunoscute (pentru cămară), după nume.
   static Map<String, Ingredient> get catalog => {

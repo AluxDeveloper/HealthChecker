@@ -181,7 +181,7 @@ class PlanStore extends ChangeNotifier {
       days: days,
       prefs: prefs,
       targets: targetsOf(settings),
-      recipes: Recipes.all,
+      recipes: Recipes.available,
       servings: settings.household,
       keep: keep,
       previousDay: {for (final e in yesterday.entries) e.key: e.value.recipeId},

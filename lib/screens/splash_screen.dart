@@ -2,6 +2,7 @@ import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:flutter/services.dart';
 
 import '../theme/health.dart';
+import '../widgets/vita_logo.dart';
 import '../widgets/heartbeat.dart';
 import '../services/haptics.dart';
 
@@ -89,7 +90,8 @@ class _SplashScreenState extends State<SplashScreen>
 
   @override
   Widget build(BuildContext context) {
-    const crimson = HealthColors.heartTop;
+    // Turcoazul sferei Vita (logo-ul).
+    const crimson = VitaLogoPainter.mint;
     const white = CupertinoColors.white;
 
     // fundal bleumarin în ambele moduri → text alb în bara de stare
@@ -138,7 +140,7 @@ class _SplashScreenState extends State<SplashScreen>
                           scale: _heartIn,
                           child: ScaleTransition(
                             scale: heartbeatCurve.animate(_beat),
-                            child: const _HeartBadge(color: crimson),
+                            child: const VitaLogo(size: 128),
                           ),
                         ),
                       ],
@@ -168,7 +170,7 @@ class _SplashScreenState extends State<SplashScreen>
                       child: Column(
                         children: [
                           Text(
-                            'Tasks',
+                            'Vita',
                             style: TextStyle(
                               fontSize: 34,
                               fontWeight: FontWeight.w700,
@@ -200,36 +202,6 @@ class _SplashScreenState extends State<SplashScreen>
 }
 
 /// Inima albă pe un pătrat rotunjit roz, ca pictograma aplicației Sănătate.
-class _HeartBadge extends StatelessWidget {
-  const _HeartBadge({required this.color});
-
-  final Color color;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      width: 112,
-      height: 112,
-      decoration: BoxDecoration(
-        gradient: HealthColors.crimsonGradient,
-        borderRadius: BorderRadius.circular(30),
-        boxShadow: [
-          BoxShadow(
-            color: color.withValues(alpha: 0.45),
-            blurRadius: 32,
-            offset: const Offset(0, 12),
-          ),
-        ],
-      ),
-      child: const Icon(
-        CupertinoIcons.heart_fill,
-        size: 62,
-        color: CupertinoColors.white,
-      ),
-    );
-  }
-}
-
 /// Undă circulară care pornește din inimă la fiecare bătaie.
 class _Ripple extends StatelessWidget {
   const _Ripple({required this.beat, required this.color, required this.delay});

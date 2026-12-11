@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:flutter/services.dart';
 
@@ -19,12 +21,12 @@ import '../widgets/heartbeat.dart';
 import '../widgets/sheets.dart';
 import 'diet_setup_screen.dart';
 import 'meal_sheets.dart';
-import 'my_kitchen_screen.dart';
+import 'recipe_library.dart';
 import 'pantry_screen.dart';
 import '../services/haptics.dart';
+import '../services/my_kitchen.dart';
 
-/// Planul de mese: calendarul săptămânii, ziua în detaliu și lista de
-/// cumpărături generată din plan.
+/// Mesele: planul pe zile, toate rețetele și lista de cumpărături.
 class MealsScreen extends StatefulWidget {
   const MealsScreen({
     super.key,
@@ -42,9 +44,13 @@ class MealsScreen extends StatefulWidget {
 }
 
 class _MealsScreenState extends State<MealsScreen> {
-  int _view = 0; // 0 săptămâna, 1 ziua, 2 cumpărături
+  int _view = 0; // 0 planul, 1 rețetele, 2 cumpărăturile
   int _dayOffset = 0;
   final _custom = TextEditingController();
+
+  /// Ultima rețetă eliminată: butonul „Restore” din colț.
+  Recipe? _removed;
+  Timer? _removedTimer;
 
   PlanStore get plan => widget.plan;
   bool get _haptics => widget.settings.value.haptics;
@@ -53,12 +59,30 @@ class _MealsScreenState extends State<MealsScreen> {
 
   @override
   void dispose() {
+    _removedTimer?.cancel();
     _custom.dispose();
     super.dispose();
   }
 
   void _tick() {
     if (_haptics) Haptics.selection();
+  }
+
+  void _onRemoved(Recipe r) {
+    _removedTimer?.cancel();
+    setState(() => _removed = r);
+    _removedTimer = Timer(const Duration(seconds: 8), () {
+      if (mounted) setState(() => _removed = null);
+    });
+  }
+
+  Future<void> _restoreRemoved() async {
+    final r = _removed;
+    if (r == null) return;
+    _removedTimer?.cancel();
+    setState(() => _removed = null);
+    await MyKitchen.restoreRecipe(r.id);
+    if (mounted) showToast(context, '“${r.name}” is back.');
   }
 
   Future<void> _setup() async {
@@ -88,15 +112,6 @@ class _MealsScreenState extends State<MealsScreen> {
             onPressed: () => Navigator.pop(context, 'setup'),
             child: const Text('Plan preferences'),
           ),
-          if (plan.plannedMeals() > 0)
-            CupertinoActionSheetAction(
-              onPressed: () => Navigator.pop(context, 'refit'),
-              child: const Text('Recalculate portions'),
-            ),
-          CupertinoActionSheetAction(
-            onPressed: () => Navigator.pop(context, 'mine'),
-            child: const Text('My recipes & products'),
-          ),
           CupertinoActionSheetAction(
             onPressed: () => Navigator.pop(context, 'pantry'),
             child: const Text('Pantry'),
@@ -118,18 +133,6 @@ class _MealsScreenState extends State<MealsScreen> {
     switch (action) {
       case 'setup':
         await _setup();
-      case 'refit':
-        final n = await plan.refitPortions(widget.settings.value);
-        if (mounted) {
-          showToast(
-            context,
-            n == 0
-                ? 'All portions already fit your targets.'
-                : 'Updated $n ${n == 1 ? 'portion' : 'portions'}.',
-          );
-        }
-      case 'mine':
-        await openMyKitchen(context, plan: plan);
       case 'pantry':
         _openPantry();
       case 'clear':
@@ -232,7 +235,7 @@ class _MealsScreenState extends State<MealsScreen> {
           final list = plan.shoppingList();
           final count =
               list.toBuy.length + plan.custom.where((c) => !c.done).length;
-          return CustomScrollView(
+          final scroll = CustomScrollView(
             slivers: [
               CupertinoSliverNavigationBar(
                 largeTitle: const Text('Meals'),
@@ -241,6 +244,26 @@ class _MealsScreenState extends State<MealsScreen> {
                 trailing: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
+                    if (_view == 1 && Recipes.hidden.isNotEmpty)
+                      CupertinoButton(
+                        padding: EdgeInsets.zero,
+                        minimumSize: const Size(36, 36),
+                        onPressed: () => showRemovedRecipes(context),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const Icon(
+                              CupertinoIcons.arrow_counterclockwise,
+                              size: 20,
+                            ),
+                            const SizedBox(width: 3),
+                            Text(
+                              'Removed (${Recipes.hidden.length})',
+                              style: const TextStyle(fontSize: 15),
+                            ),
+                          ],
+                        ),
+                      ),
                     if (_view == 2 && !list.isEmpty)
                       CupertinoButton(
                         padding: EdgeInsets.zero,
@@ -275,11 +298,11 @@ class _MealsScreenState extends State<MealsScreen> {
                     children: {
                       0: const Padding(
                         padding: EdgeInsets.symmetric(vertical: 6),
-                        child: Text('Week'),
+                        child: Text('Plan'),
                       ),
                       1: const Padding(
                         padding: EdgeInsets.symmetric(vertical: 6),
-                        child: Text('Day'),
+                        child: Text('Recipes'),
                       ),
                       2: Padding(
                         padding: const EdgeInsets.symmetric(vertical: 6),
@@ -292,11 +315,40 @@ class _MealsScreenState extends State<MealsScreen> {
                 ),
               ),
               ...switch (_view) {
-                0 => _weekSlivers(context),
-                1 => _daySlivers(context),
+                0 => _planSlivers(context),
+                1 => [
+                  RecipeLibrary(
+                    plan: plan,
+                    settings: widget.settings,
+                    today: _today,
+                    onRemoved: _onRemoved,
+                  ),
+                ],
                 _ => _shopSlivers(context, list),
               },
-              const SliverToBoxAdapter(child: SizedBox(height: 40)),
+              const SliverToBoxAdapter(child: SizedBox(height: 90)),
+            ],
+          );
+          final removed = _view == 1 ? _removed : null;
+          return Stack(
+            children: [
+              scroll,
+              Positioned(
+                right: 16,
+                bottom: 16,
+                child: SafeArea(
+                  child: AnimatedSwitcher(
+                    duration: const Duration(milliseconds: 220),
+                    child: removed == null
+                        ? const SizedBox.shrink()
+                        : RestorePill(
+                            key: ValueKey(removed.id),
+                            recipe: removed,
+                            onTap: _restoreRemoved,
+                          ),
+                  ),
+                ),
+              ),
             ],
           );
         },
@@ -385,22 +437,16 @@ class _MealsScreenState extends State<MealsScreen> {
     );
   }
 
-  // ── Săptămâna (calendarul) ───────────────────────────────────
+  // ── Planul: zilele, ziua aleasă și mesele ei ─────────────────
 
-  List<Widget> _weekSlivers(BuildContext context) {
+  List<Widget> _planSlivers(BuildContext context) {
     final hasPlan = plan.plannedMeals() > 0;
     final secondary = CupertinoColors.secondaryLabel.resolveFrom(context);
-    return [
-      SliverPadding(
-        padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-        sliver: SliverToBoxAdapter(
-          child: _targetsCard(context, hasPlan: hasPlan),
-        ),
-      ),
-      if (!hasPlan)
+    if (!hasPlan) {
+      return [
         SliverToBoxAdapter(
           child: Padding(
-            padding: const EdgeInsets.fromLTRB(36, 30, 36, 0),
+            padding: const EdgeInsets.fromLTRB(36, 24, 36, 18),
             child: Column(
               children: [
                 const PresenceOrb(mood: AvatarMood.thinking, size: 96),
@@ -414,139 +460,23 @@ class _MealsScreenState extends State<MealsScreen> {
               ],
             ),
           ),
-        )
-      else ...[
-        SliverToBoxAdapter(
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(20, 14, 20, 2),
-            child: Text(
-              'Tap any meal to choose another option.',
-              style: TextStyle(fontSize: 13, color: secondary),
-            ),
-          ),
         ),
         SliverPadding(
-          padding: const EdgeInsets.fromLTRB(16, 6, 16, 0),
-          sliver: SliverList.separated(
-            itemCount: 7,
-            separatorBuilder: (_, _) => const SizedBox(height: 10),
-            itemBuilder: (context, i) => FadeSlideIn(
-              index: i,
-              child: _weekDay(context, addDays(_today, i), i),
-            ),
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          sliver: SliverToBoxAdapter(
+            child: _targetsCard(context, hasPlan: false),
           ),
         ),
-      ],
+      ];
+    }
+    return [
+      ..._daySlivers(context),
+      SliverPadding(
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+        sliver: SliverToBoxAdapter(child: _targetsCard(context, hasPlan: true)),
+      ),
     ];
   }
-
-  Widget _weekDay(BuildContext context, DateTime day, int offset) {
-    final s = widget.settings.value;
-    final meals = plan.mealsOn(day);
-    final menu = plan.menuOn(day);
-    final totals = DayTotals.of(menu);
-    final targets = _targetsFor(day);
-    final secondary = CupertinoColors.secondaryLabel.resolveFrom(context);
-    final label = CupertinoColors.label.resolveFrom(context);
-    final onTarget =
-        menu.isNotEmpty &&
-        totals.kcalOnTarget(targets) &&
-        totals.proteinOnTarget(targets);
-    final name = switch (offset) {
-      0 => 'Today',
-      1 => 'Tomorrow',
-      _ => weekdayNames[day.weekday - 1],
-    };
-    return AppCard(
-      padding: const EdgeInsets.fromLTRB(14, 12, 6, 6),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          GestureDetector(
-            onTap: () {
-              _tick();
-              setState(() {
-                _dayOffset = offset;
-                _view = 1;
-              });
-            },
-            behavior: HitTestBehavior.opaque,
-            child: Padding(
-              padding: const EdgeInsets.only(right: 8, bottom: 4),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.baseline,
-                textBaseline: TextBaseline.alphabetic,
-                children: [
-                  Text(
-                    name,
-                    style: TextStyle(
-                      fontSize: 17,
-                      fontWeight: FontWeight.w700,
-                      color: label,
-                    ),
-                  ),
-                  const SizedBox(width: 6),
-                  Text(
-                    '${day.day} ${_month(day)}',
-                    style: TextStyle(fontSize: 13.5, color: secondary),
-                  ),
-                  const Spacer(),
-                  if (menu.isNotEmpty) ...[
-                    Text(
-                      '${thousands(totals.kcal)} kcal · ${totals.protein} g',
-                      style: TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w600,
-                        color: onTarget
-                            ? HealthColors.teal.resolveFrom(context)
-                            : secondary,
-                        fontFeatures: const [FontFeature.tabularFigures()],
-                      ),
-                    ),
-                    if (onTarget) ...[
-                      const SizedBox(width: 4),
-                      Icon(
-                        CupertinoIcons.checkmark_seal_fill,
-                        size: 14,
-                        color: HealthColors.teal.resolveFrom(context),
-                        semanticLabel: 'On target',
-                      ),
-                    ],
-                  ],
-                ],
-              ),
-            ),
-          ),
-          for (final slot in _slotsFor(day))
-            _WeekRow(
-              label: s.diet.labelOf(slot),
-              meal: meals[slot],
-              recipe: meals[slot] == null
-                  ? null
-                  : Recipes.byId[meals[slot]!.recipeId],
-              onTap: () => _options(day, slot),
-            ),
-        ],
-      ),
-    );
-  }
-
-  static const _months = [
-    'Jan',
-    'Feb',
-    'Mar',
-    'Apr',
-    'May',
-    'Jun',
-    'Jul',
-    'Aug',
-    'Sep',
-    'Oct',
-    'Nov',
-    'Dec',
-  ];
-
-  String _month(DateTime d) => _months[d.month - 1];
 
   // ── Ziua ─────────────────────────────────────────────────────
 
@@ -714,17 +644,6 @@ class _MealsScreenState extends State<MealsScreen> {
           ],
         ),
       ),
-      if (plan.plannedMeals() == 0)
-        SliverPadding(
-          padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
-          sliver: SliverToBoxAdapter(
-            child: CupertinoButton.filled(
-              borderRadius: BorderRadius.circular(14),
-              onPressed: _setup,
-              child: const Text('Generate diet plan'),
-            ),
-          ),
-        ),
     ];
   }
 
@@ -1045,107 +964,6 @@ class _MealsScreenState extends State<MealsScreen> {
 }
 
 /// Un rând din calendarul săptămânii: masa, rețeta și caloriile.
-class _WeekRow extends StatelessWidget {
-  const _WeekRow({
-    required this.label,
-    required this.meal,
-    required this.recipe,
-    required this.onTap,
-  });
-
-  final String label;
-  final PlannedMeal? meal;
-  final Recipe? recipe;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final secondary = CupertinoColors.secondaryLabel.resolveFrom(context);
-    final m = meal;
-    final r = recipe;
-    final eaten = m?.eaten ?? false;
-    return Semantics(
-      button: true,
-      label: r == null ? 'Add $label' : '$label: ${r.name}',
-      excludeSemantics: true,
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 7),
-          child: Row(
-            children: [
-              SizedBox(
-                width: 92,
-                child: Text(
-                  label,
-                  style: TextStyle(fontSize: 13, color: secondary),
-                ),
-              ),
-              Expanded(
-                child: m == null || r == null
-                    ? Text(
-                        'Choose…',
-                        style: TextStyle(
-                          fontSize: 15,
-                          fontWeight: FontWeight.w600,
-                          color: HealthColors.crimson.resolveFrom(context),
-                        ),
-                      )
-                    : Row(
-                        children: [
-                          if (eaten) ...[
-                            Icon(
-                              CupertinoIcons.checkmark_circle_fill,
-                              size: 15,
-                              color: HealthColors.teal.resolveFrom(context),
-                            ),
-                            const SizedBox(width: 5),
-                          ],
-                          Expanded(
-                            child: Text(
-                              r.name,
-                              maxLines: 2,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                fontSize: 15,
-                                fontWeight: FontWeight.w500,
-                                color: eaten
-                                    ? secondary
-                                    : CupertinoColors.label.resolveFrom(
-                                        context,
-                                      ),
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-              ),
-              if (m != null && r != null)
-                Text(
-                  '${m.kcalOf(r)}',
-                  style: TextStyle(
-                    fontSize: 13,
-                    color: secondary,
-                    fontFeatures: const [FontFeature.tabularFigures()],
-                  ),
-                ),
-              Padding(
-                padding: const EdgeInsets.only(left: 4, right: 4),
-                child: Icon(
-                  CupertinoIcons.chevron_right,
-                  size: 14,
-                  color: CupertinoColors.tertiaryLabel.resolveFrom(context),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
 class _EmptySlot extends StatelessWidget {
   const _EmptySlot({super.key, required this.label, required this.onTap});
 

@@ -1,4 +1,4 @@
-# Tasks – health reminders, right on time
+# Vita – health reminders, right on time
 
 A calm daily health companion: reminders for medication and health tasks, a
 7-day meal plan with an automatic shopping list, a short daily check-in and a
@@ -17,7 +17,7 @@ clear view of your progress.
 
 ## Download (Android)
 
-### [Download Tasks.apk](https://github.com/AluxDeveloper/HealthChecker/releases/latest/download/Tasks.apk)
+### [Download Vita.apk](https://github.com/AluxDeveloper/HealthChecker/releases/latest/download/Vita.apk)
 
 Android 7.0 or newer. Open the link on your phone, open the file and allow
 installing from this source. To update, install the new file over the old one;
@@ -31,7 +31,7 @@ your data is kept.
 | **Balance score** | 0–100 each day: plan completion, how you feel and protein. |
 | **Your day** | Meals and tasks on the sun's path from 06:00 to midnight; tick them off below. |
 | **Reminders** | Six categories (medication, hydration, activity, sleep, appointment, general), notified at the exact time. |
-| **Meals** | 7-day plan from 19 recipes; the shopping list adds up ingredients by aisle and subtracts your pantry. |
+| **Meals** | 7-day plan from 74 recipes plus your own; a Recipes tab to search, remove and restore dishes; the shopping list adds up ingredients by aisle and subtracts your pantry. |
 | **Check-in** | Mood, energy and a note in 10 seconds. |
 | **Breathing** | One-minute guided reset (4 · 4 · 6). Hold the sphere to start. |
 | **Progress** | 14-day balance trend, streaks, 12-week activity map, mood chart, milestones, weekly review. |

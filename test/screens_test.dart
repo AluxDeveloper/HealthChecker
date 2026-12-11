@@ -171,13 +171,13 @@ void main() {
     expect(settings.value.proteinGoal, 120);
     expect(settings.value.diet.structure.slots, hasLength(4));
     expect(plan.plannedMeals(), 28);
-    expect(find.text('Tomorrow'), findsOneWidget);
-    expect(find.text('Tap any meal to choose another option.'), findsOneWidget);
+    // Planul: ziua de azi, cu ținta și mesele ei.
+    expect(find.textContaining(' / 2,200 kcal'), findsOneWidget);
 
-    // Calendarul: apeși prânzul de azi și alegi altă opțiune.
+    // Schimbi prânzul de azi cu altă opțiune.
     final today = DateTime.now();
     final before = plan.mealsOn(today).values.map((m) => m.recipeId).toSet();
-    await tester.tap(find.bySemanticsLabel(RegExp(r'^Lunch: ')).first);
+    await tester.tap(find.text('Swap').at(1));
     await tester.pumpAndSettle();
     expect(find.textContaining('Best fit for your day'), findsOneWidget);
     final other = find.descendant(
@@ -189,10 +189,6 @@ void main() {
     expect(after, hasLength(4));
     expect(after.values.map((m) => m.recipeId).toSet(), isNot(before));
 
-    // Ziua în detaliu: rețeta cu cantitățile pentru porția ta.
-    await tester.tap(find.text('Day'));
-    await tester.pumpAndSettle();
-    expect(find.textContaining(' / 2,200 kcal'), findsOneWidget);
     await tester.tap(find.text('Mark eaten').first);
     await tester.pumpAndSettle();
     expect(plan.menuOn(today).where((m) => m.$2.eaten), hasLength(1));
@@ -367,13 +363,9 @@ void main() {
     await pumpApp(tester);
     await tester.tap(tab('Meals'));
     await tester.pumpAndSettle();
-    await tester.tap(find.byIcon(CupertinoIcons.ellipsis_circle));
+    await tester.tap(find.text('Recipes'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('My recipes & products'));
-    await tester.pumpAndSettle();
-    expect(find.text('Your own recipes'), findsOneWidget);
-
-    await tester.tap(find.text('New recipe'));
+    await tester.tap(find.text('Add your own recipe'));
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(CupertinoTextField).first, 'Ciorba mea');
     await tester.tap(find.text('Lunch'));
@@ -415,5 +407,68 @@ void main() {
     expect(mine.kcal, 240);
     expect(mine.ingredients.single.amount, 200);
     expect(mine.slots, {MealSlot.lunch});
+  });
+  testWidgets('rețete: căutare, eliminare, butonul de restaurare', (
+    tester,
+  ) async {
+    Recipes.setHidden(const {});
+    addTearDown(() => Recipes.setHidden(const {}));
+    await pumpApp(tester);
+    await tester.tap(tab('Meals'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Recipes'));
+    await tester.pumpAndSettle();
+    expect(
+      find.textContaining('${Recipes.available.length} recipes'),
+      findsOneWidget,
+    );
+
+    await tester.enterText(find.byType(CupertinoSearchTextField), 'shaksh');
+    await tester.pumpAndSettle();
+    expect(find.text('Shakshuka'), findsOneWidget);
+    expect(find.textContaining('1 recipe'), findsOneWidget);
+
+    // Elimini rețeta: dispare și apare butonul din colț.
+    await tapAsync(tester, find.bySemanticsLabel('Remove Shakshuka'));
+    expect(Recipes.isHidden('shakshuka'), isTrue);
+    expect(find.text('Shakshuka'), findsNothing);
+    expect(find.text('Removed (1)'), findsOneWidget);
+    expect(find.bySemanticsLabel('Restore Shakshuka'), findsOneWidget);
+    // Nu mai intră în plan.
+    expect(
+      Recipes.forSlot(MealSlot.breakfast).map((r) => r.id),
+      isNot(contains('shakshuka')),
+    );
+
+    await tapAsync(tester, find.bySemanticsLabel('Restore Shakshuka'));
+    expect(Recipes.isHidden('shakshuka'), isFalse);
+    expect(find.text('Shakshuka'), findsOneWidget);
+    expect(find.text('Removed (1)'), findsNothing);
+
+    // Din lista „Removed”.
+    await tapAsync(tester, find.bySemanticsLabel('Remove Shakshuka'));
+    await tester.tap(find.text('Removed (1)'));
+    await tester.pumpAndSettle();
+    expect(find.text('Removed recipes'), findsOneWidget);
+    await tapAsync(tester, find.text('Restore'));
+    expect(Recipes.hidden, isEmpty);
+    await tester.tap(find.text('Done'));
+    await tester.pumpAndSettle();
+
+    // Previzualizare → adaugi în plan.
+    await tester.tap(find.text('Shakshuka'));
+    await tester.pumpAndSettle();
+    expect(find.text('INGREDIENTS'), findsOneWidget);
+    await tester.tap(find.text('Add to plan'));
+    await tester.pumpAndSettle();
+    Finder inSheet(String text) => find.descendant(
+      of: find.byType(CupertinoActionSheet),
+      matching: find.text(text),
+    );
+    await tester.tap(inSheet('Tomorrow'));
+    await tester.pumpAndSettle();
+    await tapAsync(tester, inSheet('Dinner'));
+    final tomorrow = DateTime.now().add(const Duration(days: 1));
+    expect(plan.mealsOn(tomorrow)[MealSlot.dinner]?.recipeId, 'shakshuka');
   });
 }

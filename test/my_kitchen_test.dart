@@ -40,6 +40,7 @@ void main() {
     SharedPreferences.setMockInitialValues({});
     Foods.setCustom(const []);
     Recipes.setCustom(const []);
+    Recipes.setHidden(const {});
   });
 
   group('biblioteca', () {
@@ -194,5 +195,47 @@ void main() {
       expect(Recipes.byId['my-fake'], isNull);
       Recipes.setRemote(const []);
     });
+  });
+  group('rețete eliminate', () {
+    test(
+      'nu intră în plan, se păstrează după repornire, se restaurează',
+      () async {
+        await MyKitchen.hideRecipe('shakshuka');
+        await MyKitchen.hideRecipe('overnight-oats');
+        expect(
+          Recipes.available.map((r) => r.id),
+          isNot(contains('shakshuka')),
+        );
+        // Mesele deja planificate cu ea se văd în continuare.
+        expect(Recipes.byId['shakshuka'], isNotNull);
+
+        final week = DietPlanner.generate(
+          days: 7,
+          prefs: const DietPrefs(breakfastId: 'overnight-oats'),
+          targets: const DayTargets(
+            kcal: 2000,
+            proteinMin: 110,
+            proteinMax: 120,
+          ),
+          recipes: Recipes.available,
+        );
+        for (final day in week) {
+          expect(
+            day.values.map((m) => m.recipeId),
+            isNot(anyOf(contains('shakshuka'), contains('overnight-oats'))),
+          );
+        }
+
+        Recipes.setHidden(const {});
+        await MyKitchen.load();
+        expect(Recipes.hidden, {'shakshuka', 'overnight-oats'});
+
+        await MyKitchen.restoreRecipe('shakshuka');
+        expect(Recipes.isHidden('shakshuka'), isFalse);
+        await MyKitchen.restoreAll();
+        await MyKitchen.load();
+        expect(Recipes.hidden, isEmpty);
+      },
+    );
   });
 }

@@ -15,11 +15,13 @@ import '../models/nutrition.dart';
 abstract final class MyKitchen {
   static const _recipesKey = 'my_recipes_v1';
   static const _foodsKey = 'my_foods_v1';
+  static const _hiddenKey = 'hidden_recipes_v1';
 
   static const maxNameLength = 60;
 
   static Future<void> load() async {
     final prefs = await SharedPreferences.getInstance();
+    Recipes.setHidden({...?prefs.getStringList(_hiddenKey)});
     Foods.setCustom(_decode(prefs.getString(_foodsKey), Food.fromJson));
     // Caloriile se recalculează oricum; nu pierdem o rețetă doar pentru că
     // un produs din ea a fost șters (și ar ieși 0 kcal).
@@ -90,6 +92,7 @@ abstract final class MyKitchen {
         if (x.id != id) x,
     ]);
     await _persistRecipes();
+    if (Recipes.isHidden(id)) await restoreRecipe(id);
   }
 
   /// Motivul pentru care numele unui produs nu poate fi folosit, sau `null`.
@@ -195,6 +198,21 @@ abstract final class MyKitchen {
       _recipesKey,
       jsonEncode([for (final r in Recipes.custom) r.toJson()]),
     );
+  }
+
+  /// Elimină rețeta din aplicație (se poate restaura oricând).
+  static Future<void> hideRecipe(String id) =>
+      _setHidden({...Recipes.hidden, id});
+
+  static Future<void> restoreRecipe(String id) =>
+      _setHidden({...Recipes.hidden}..remove(id));
+
+  static Future<void> restoreAll() => _setHidden(const {});
+
+  static Future<void> _setHidden(Set<String> ids) async {
+    Recipes.setHidden(ids);
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setStringList(_hiddenKey, ids.toList()..sort());
   }
 
   /// Pentru „Export my data”.

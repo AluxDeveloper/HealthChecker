@@ -48,3 +48,6 @@ app.*.map.json
 .widget_preview/
 /dist/
 
+
+# capturi generate de tool/preview_test.dart
+tool/preview/

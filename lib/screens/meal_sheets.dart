@@ -79,7 +79,7 @@ class _MealOptionsState extends State<_MealOptions> {
     day: widget.plan.mealsOn(widget.day),
     prefs: widget.settings.value.diet,
     targets: PlanStore.targetsOf(widget.settings.value),
-    recipes: Recipes.all,
+    recipes: Recipes.available,
   );
 
   /// Rețetă nouă, creată de aici: intră direct la masa aceasta.
