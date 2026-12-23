@@ -1,6 +1,8 @@
 import 'package:flutter/foundation.dart';
 
+import '../models/allergen.dart';
 import '../models/nutrition.dart';
+import 'food_allergens.dart';
 import 'foods.dart';
 
 /// Biblioteca de rețete („opțiunile de dietă”). Rețetele incluse în
@@ -134,7 +136,7 @@ abstract final class Recipes {
     ),
     _r(
       id: 'yogurt-berries',
-      name: 'Greek yogurt with berries',
+      name: 'Greek yogurt with berries & oats',
       slots: {MealSlot.breakfast, MealSlot.snack},
       minutes: 3,
       tags: ['veggie', 'high protein', 'quick'],
@@ -1402,11 +1404,635 @@ abstract final class Recipes {
       ],
       spices: ['Cumin', 'Paprika', 'Chili flakes', 'Salt'],
     ),
+    // ── Recomandate: planul de 14 zile (1800 kcal) al antrenorului ─
+    // Cerealele sunt cântărite uscate, lintea gătită; unde planul dădea o
+    // cantitate comună pentru mai multe legume, împărțirea e estimată.
+    _r(
+      id: 'coach-yogurt-berries-almonds',
+      name: 'Greek yogurt with berries',
+      slots: {MealSlot.breakfast},
+      minutes: 3,
+      tags: [Recipe.recommendedTag, 'veggie'],
+      items: [
+        ('Greek yogurt', 150),
+        ('Frozen berries', 100),
+        ('Almonds', 20),
+        ('Honey', 7),
+      ],
+      steps: [
+        'Spoon the yogurt into a bowl and add the berries.',
+        'Top with the almonds and honey.',
+      ],
+    ),
+    _r(
+      id: 'coach-salmon-quinoa',
+      name: 'Grilled salmon with quinoa',
+      slots: {MealSlot.lunch, MealSlot.dinner},
+      minutes: 25,
+      tags: [Recipe.recommendedTag],
+      items: [
+        ('Salmon fillet', 150),
+        ('Quinoa', 100),
+        ('Broccoli', 150),
+        ('Olive oil', 5),
+      ],
+      steps: [
+        'Cook the quinoa for 15 minutes and steam the broccoli for 5.',
+        'Brush the salmon with the oil and grill it 4 minutes per side.',
+        'Serve together.',
+      ],
+      spices: ['Salt', 'Black pepper'],
+    ),
+    _r(
+      id: 'coach-carrots-hummus',
+      name: 'Carrots and hummus',
+      slots: {MealSlot.snack},
+      minutes: 5,
+      tags: [Recipe.recommendedTag, 'veggie'],
+      items: [('Carrots', 1.5), ('Hummus', 50)],
+      steps: ['Cut the carrots into sticks and dip them in the hummus.'],
+    ),
+    _r(
+      id: 'coach-eggs-spinach-toast',
+      name: 'Scrambled eggs with spinach',
+      slots: {MealSlot.breakfast},
+      minutes: 10,
+      tags: [Recipe.recommendedTag, 'veggie'],
+      items: [
+        ('Eggs', 2),
+        ('Spinach', 50),
+        ('Whole-grain bread', 1),
+        ('Avocado', 0.25),
+      ],
+      steps: [
+        'Wilt the spinach in a non-stick pan, then scramble the eggs in it.',
+        'Serve on the toast with the sliced avocado.',
+      ],
+      spices: ['Salt', 'Black pepper'],
+    ),
+    _r(
+      id: 'coach-chicken-sweet-potato',
+      name: 'Roast chicken with sweet potato',
+      slots: {MealSlot.lunch, MealSlot.dinner},
+      minutes: 35,
+      tags: [Recipe.recommendedTag],
+      items: [
+        ('Chicken breast', 150),
+        ('Sweet potato', 0.75),
+        ('Asparagus', 100),
+        ('Olive oil', 5),
+      ],
+      steps: [
+        'Cut the sweet potato into wedges, coat with the oil and roast at 200°C for 15 minutes.',
+        'Add the chicken and roast 20 more minutes, until cooked through.',
+        'Grill the asparagus for 5 minutes and serve.',
+      ],
+      spices: ['Salt', 'Paprika'],
+    ),
+    _r(
+      id: 'coach-apple-peanut-butter',
+      name: 'Apple with peanut butter',
+      slots: {MealSlot.snack},
+      minutes: 3,
+      tags: [Recipe.recommendedTag, 'veggie'],
+      items: [('Apples', 0.75), ('Peanut butter', 16)],
+      steps: ['Slice the apple and dip it in the peanut butter.'],
+    ),
+    _r(
+      id: 'coach-cottage-peaches',
+      name: 'Cottage cheese with peaches',
+      slots: {MealSlot.breakfast},
+      minutes: 5,
+      tags: [Recipe.recommendedTag, 'veggie'],
+      items: [('Cottage cheese', 150), ('Peaches', 100), ('Walnuts', 20)],
+      steps: [
+        'Spoon the cottage cheese into a bowl.',
+        'Top with the sliced peaches and walnuts.',
+      ],
+    ),
+    _r(
+      id: 'coach-trout-rice-salad',
+      name: 'Baked trout with rice and salad',
+      slots: {MealSlot.lunch, MealSlot.dinner},
+      minutes: 30,
+      tags: [Recipe.recommendedTag],
+      items: [
+        ('Trout fillet', 150),
+        ('Brown rice', 50),
+        ('Mixed salad leaves', 200),
+        ('Balsamic vinaigrette', 15),
+      ],
+      steps: [
+        'Cook the rice as the packet says.',
+        'Bake the trout at 200°C for 12–15 minutes.',
+        'Dress the salad and serve everything together.',
+      ],
+      spices: ['Salt', 'Dill'],
+    ),
+    _r(
+      id: 'coach-tomatoes-mozzarella',
+      name: 'Tomatoes and mozzarella',
+      slots: {MealSlot.snack},
+      minutes: 3,
+      tags: [Recipe.recommendedTag, 'veggie'],
+      items: [('Cherry tomatoes', 100), ('Mozzarella', 30)],
+      steps: ['Halve the tomatoes and toss with the torn mozzarella.'],
+      spices: ['Basil'],
+    ),
+    _r(
+      id: 'coach-banana-chia-oatmeal',
+      name: 'Banana chia oatmeal',
+      slots: {MealSlot.breakfast},
+      minutes: 8,
+      tags: [Recipe.recommendedTag, 'veggie'],
+      items: [('Oats', 75), ('Banana', 1), ('Chia seeds', 12), ('Milk', 150)],
+      steps: [
+        'Simmer the oats in the milk and a splash of water for 5 minutes.',
+        'Stir in the chia seeds and top with the sliced banana.',
+      ],
+      spices: ['Cinnamon'],
+    ),
+    _r(
+      id: 'coach-beef-stir-fry',
+      name: 'Beef stir-fry with noodles',
+      slots: {MealSlot.lunch, MealSlot.dinner},
+      minutes: 20,
+      tags: [Recipe.recommendedTag],
+      items: [
+        ('Lean beef', 120),
+        ('Bell pepper', 0.35),
+        ('Onion', 0.25),
+        ('Whole-wheat noodles', 75),
+        ('Olive oil', 5),
+      ],
+      steps: [
+        'Cook the noodles as the packet says.',
+        'Fry the sliced beef in the oil over high heat for 3 minutes.',
+        'Add the sliced pepper and onion, fry 4 minutes and toss with the noodles.',
+      ],
+      spices: ['Black pepper', 'Ginger'],
+    ),
+    _r(
+      id: 'coach-yogurt-almonds',
+      name: 'Greek yogurt with almonds',
+      slots: {MealSlot.snack},
+      minutes: 2,
+      tags: [Recipe.recommendedTag, 'veggie'],
+      items: [('Greek yogurt', 150), ('Almonds', 15), ('Honey', 7)],
+      steps: ['Top the yogurt with the almonds and honey.'],
+    ),
+    _r(
+      id: 'coach-herring-rye',
+      name: 'Smoked herring on rye',
+      slots: {MealSlot.breakfast},
+      minutes: 5,
+      tags: [Recipe.recommendedTag],
+      items: [
+        ('Smoked herring', 75),
+        ('Rye bread', 1),
+        ('Cottage cheese', 75),
+        ('Cucumber', 0.25),
+      ],
+      steps: [
+        'Spread the cottage cheese on the bread.',
+        'Top with the herring and sliced cucumber.',
+      ],
+      spices: ['Dill'],
+    ),
+    _r(
+      id: 'coach-lamb-kebabs-couscous',
+      name: 'Lamb kebabs with couscous',
+      slots: {MealSlot.lunch, MealSlot.dinner},
+      minutes: 25,
+      tags: [Recipe.recommendedTag],
+      items: [
+        ('Lamb leg', 150),
+        ('Couscous', 100),
+        ('Zucchini', 0.5),
+        ('Olive oil', 5),
+      ],
+      steps: [
+        'Pour boiling water over the couscous, cover and leave for 5 minutes.',
+        'Thread the diced lamb on skewers and grill 8–10 minutes, turning.',
+        'Grill the sliced zucchini with the oil and serve.',
+      ],
+      spices: ['Cumin', 'Salt'],
+    ),
+    _r(
+      id: 'coach-berries-kefir',
+      name: 'Berries and kefir',
+      slots: {MealSlot.snack},
+      minutes: 2,
+      tags: [Recipe.recommendedTag, 'veggie'],
+      items: [('Frozen berries', 150), ('Kefir', 150)],
+      steps: ['Stir the thawed berries into the kefir, or blend them.'],
+    ),
+    _r(
+      id: 'coach-spinach-feta-frittata',
+      name: 'Spinach and feta frittata',
+      slots: {MealSlot.breakfast},
+      minutes: 15,
+      tags: [Recipe.recommendedTag, 'veggie'],
+      items: [
+        ('Eggs', 2),
+        ('Feta', 25),
+        ('Spinach', 75),
+        ('Whole-grain bread', 1),
+      ],
+      steps: [
+        'Wilt the spinach in a small non-stick pan.',
+        'Pour in the beaten eggs, crumble in the feta and cook covered until set.',
+        'Serve with the toast.',
+      ],
+      spices: ['Black pepper'],
+    ),
+    _r(
+      id: 'coach-mackerel-lentils',
+      name: 'Grilled mackerel with lentils',
+      slots: {MealSlot.lunch, MealSlot.dinner},
+      minutes: 20,
+      tags: [Recipe.recommendedTag],
+      items: [
+        ('Mackerel', 150),
+        ('Lentils (canned)', 100),
+        ('Green beans', 150),
+        ('Olive oil', 5),
+      ],
+      steps: [
+        'Grill the mackerel 4–5 minutes per side.',
+        'Boil the green beans for 5 minutes and warm the lentils.',
+        'Toss the beans and lentils with the oil and serve with the fish.',
+      ],
+      spices: ['Salt', 'Thyme'],
+    ),
+    _r(
+      id: 'coach-pear-almond-butter',
+      name: 'Pear with almond butter',
+      slots: {MealSlot.snack},
+      minutes: 3,
+      tags: [Recipe.recommendedTag, 'veggie'],
+      items: [('Pears', 1), ('Almond butter', 16)],
+      steps: ['Slice the pear and dip it in the almond butter.'],
+    ),
+    _r(
+      id: 'coach-poached-eggs-avocado',
+      name: 'Poached eggs on avocado toast',
+      slots: {MealSlot.breakfast},
+      minutes: 10,
+      tags: [Recipe.recommendedTag, 'veggie'],
+      items: [('Eggs', 2), ('Whole-grain bread', 1), ('Avocado', 0.25)],
+      steps: [
+        'Poach the eggs for 3–4 minutes.',
+        'Mash the avocado on the toast and top with the eggs.',
+      ],
+      spices: ['Salt', 'Chili flakes'],
+    ),
+    _r(
+      id: 'coach-turkey-quinoa-salad',
+      name: 'Turkey breast with quinoa salad',
+      slots: {MealSlot.lunch, MealSlot.dinner},
+      minutes: 25,
+      tags: [Recipe.recommendedTag],
+      items: [
+        ('Turkey breast', 150),
+        ('Quinoa', 150),
+        ('Cherry tomatoes', 40),
+        ('Cucumber', 0.2),
+        ('Olive oil', 5),
+      ],
+      steps: [
+        'Cook the quinoa for 15 minutes and let it cool a little.',
+        'Grill the turkey 5–6 minutes per side, until cooked through.',
+        'Mix the quinoa with the chopped vegetables and oil.',
+      ],
+      spices: ['Salt', 'Black pepper'],
+    ),
+    _r(
+      id: 'coach-carrots-guacamole',
+      name: 'Carrots and guacamole',
+      slots: {MealSlot.snack},
+      minutes: 5,
+      tags: [Recipe.recommendedTag, 'veggie'],
+      items: [('Carrots', 1.5), ('Guacamole', 75)],
+      steps: ['Cut the carrots into sticks and dip them in the guacamole.'],
+    ),
+    _r(
+      id: 'coach-berry-smoothie',
+      name: 'Berry protein smoothie',
+      slots: {MealSlot.breakfast},
+      minutes: 5,
+      tags: [Recipe.recommendedTag, 'veggie'],
+      items: [
+        ('Protein powder', 25),
+        ('Spinach', 50),
+        ('Frozen berries', 150),
+        ('Flaxseeds', 10),
+        ('Almond milk', 300),
+      ],
+      steps: ['Blend everything until smooth.'],
+    ),
+    _r(
+      id: 'coach-chicken-bulgur',
+      name: 'Grilled chicken thighs with bulgur',
+      slots: {MealSlot.lunch, MealSlot.dinner},
+      minutes: 30,
+      tags: [Recipe.recommendedTag],
+      items: [
+        ('Chicken thighs', 200),
+        ('Bulgur', 150),
+        ('Brussels sprouts', 200),
+        ('Olive oil', 5),
+      ],
+      steps: [
+        'Cook the bulgur as the packet says.',
+        'Grill the chicken thighs 6–7 minutes per side, until cooked through.',
+        'Roast the halved sprouts with the oil at 200°C for 20 minutes.',
+      ],
+      spices: ['Salt', 'Garlic powder'],
+    ),
+    _r(
+      id: 'coach-cottage-pineapple',
+      name: 'Cottage cheese with pineapple',
+      slots: {MealSlot.snack},
+      minutes: 3,
+      tags: [Recipe.recommendedTag, 'veggie'],
+      items: [('Cottage cheese', 200), ('Pineapple', 150)],
+      steps: ['Top the cottage cheese with the sliced pineapple.'],
+    ),
+    _r(
+      id: 'coach-oat-pancakes',
+      name: 'Oat pancakes with strawberries',
+      slots: {MealSlot.breakfast},
+      minutes: 15,
+      tags: [Recipe.recommendedTag, 'veggie'],
+      items: [
+        ('Oat flour', 100),
+        ('Eggs', 2),
+        ('Greek yogurt', 100),
+        ('Strawberries', 100),
+      ],
+      steps: [
+        'Mix the oat flour, eggs and yogurt into a batter.',
+        'Cook small pancakes in a non-stick pan, 2 minutes per side.',
+        'Serve with the strawberries.',
+      ],
+      spices: ['Cinnamon'],
+    ),
+    _r(
+      id: 'coach-tuna-avocado-salad',
+      name: 'Pan-seared tuna with avocado salad',
+      slots: {MealSlot.lunch, MealSlot.dinner},
+      minutes: 15,
+      tags: [Recipe.recommendedTag],
+      items: [
+        ('Tuna steak', 150),
+        ('Mixed salad leaves', 100),
+        ('Avocado', 0.5),
+        ('Tomatoes', 0.5),
+        ('Cucumber', 0.3),
+        ('Olive oil', 20),
+        ('Lemon', 0.15),
+      ],
+      steps: [
+        'Sear the tuna in a hot pan, 2 minutes per side.',
+        'Chop the vegetables and toss with the oil and lemon juice.',
+        'Slice the tuna over the salad.',
+      ],
+      spices: ['Salt', 'Black pepper'],
+    ),
+    _r(
+      id: 'coach-mixed-nuts',
+      name: 'Mixed nuts',
+      slots: {MealSlot.snack},
+      minutes: 1,
+      tags: [Recipe.recommendedTag, 'veggie'],
+      items: [('Mixed nuts', 50)],
+      steps: ['Weigh out one portion of nuts.'],
+    ),
+    _r(
+      id: 'coach-eggs-in-avocado',
+      name: 'Eggs baked in avocado',
+      slots: {MealSlot.breakfast},
+      minutes: 20,
+      tags: [Recipe.recommendedTag, 'veggie'],
+      items: [('Avocado', 1), ('Eggs', 2), ('Whole-grain bread', 2)],
+      steps: [
+        'Halve the avocado and scoop out a little flesh from each half.',
+        'Place one egg in each half and bake at 200°C for about 15 minutes.',
+        'Serve with the toast.',
+      ],
+      spices: ['Salt', 'Paprika'],
+    ),
+    _r(
+      id: 'coach-pork-tenderloin-rice',
+      name: 'Roast pork tenderloin with rice',
+      slots: {MealSlot.lunch, MealSlot.dinner},
+      minutes: 35,
+      tags: [Recipe.recommendedTag],
+      items: [
+        ('Pork tenderloin', 150),
+        ('Carrots', 1.5),
+        ('Parsnips', 95),
+        ('Brown rice', 100),
+        ('Olive oil', 5),
+      ],
+      steps: [
+        'Brush the pork with the oil and roast at 200°C for 20–25 minutes, until cooked through.',
+        'Cook the rice and steam the sliced carrots and parsnips.',
+        'Slice the pork and serve.',
+      ],
+      spices: ['Salt', 'Thyme'],
+    ),
+    _r(
+      id: 'coach-kefir-blueberries',
+      name: 'Kefir with blueberries',
+      slots: {MealSlot.snack},
+      minutes: 2,
+      tags: [Recipe.recommendedTag, 'veggie'],
+      items: [('Kefir', 200), ('Blueberries', 100)],
+      steps: ['Stir the blueberries into the kefir.'],
+    ),
+    _r(
+      id: 'coach-vegetable-omelette',
+      name: 'Vegetable omelette with toast',
+      slots: {MealSlot.breakfast},
+      minutes: 12,
+      tags: [Recipe.recommendedTag, 'veggie'],
+      items: [
+        ('Eggs', 3),
+        ('Whole-grain bread', 2),
+        ('Tomatoes', 0.5),
+        ('Onion', 0.25),
+        ('Spinach', 30),
+      ],
+      steps: [
+        'Soften the chopped onion and tomato in a non-stick pan, then add the spinach.',
+        'Pour in the beaten eggs and cook until set.',
+        'Serve with the toast.',
+      ],
+      spices: ['Salt', 'Black pepper'],
+    ),
+    _r(
+      id: 'coach-cod-lentil-salad',
+      name: 'Baked cod with lentil salad',
+      slots: {MealSlot.lunch, MealSlot.dinner},
+      minutes: 20,
+      tags: [Recipe.recommendedTag],
+      items: [
+        ('Cod fillet', 150),
+        ('Lentils (canned)', 200),
+        ('Bell pepper', 0.5),
+        ('Red onion', 0.2),
+        ('Parsley', 5),
+        ('Olive oil', 5),
+      ],
+      steps: [
+        'Bake the cod at 200°C for 12–15 minutes.',
+        'Mix the lentils with the chopped vegetables, parsley and oil.',
+        'Serve the fish over the salad.',
+      ],
+      spices: ['Salt', 'Black pepper'],
+    ),
+    _r(
+      id: 'coach-apple-almond-butter',
+      name: 'Apple with almond butter',
+      slots: {MealSlot.snack},
+      minutes: 3,
+      tags: [Recipe.recommendedTag, 'veggie'],
+      items: [('Apples', 0.85), ('Almond butter', 32)],
+      steps: ['Slice the apple and dip it in the almond butter.'],
+    ),
+    _r(
+      id: 'coach-cottage-mango',
+      name: 'Cottage cheese with mango',
+      slots: {MealSlot.breakfast},
+      minutes: 5,
+      tags: [Recipe.recommendedTag, 'veggie'],
+      items: [('Cottage cheese', 200), ('Mango', 150), ('Pumpkin seeds', 20)],
+      steps: [
+        'Spoon the cottage cheese into a bowl.',
+        'Top with the sliced mango and pumpkin seeds.',
+      ],
+    ),
+    _r(
+      id: 'coach-turkey-burgers',
+      name: 'Turkey burgers with sweet potato fries',
+      slots: {MealSlot.lunch, MealSlot.dinner},
+      minutes: 35,
+      tags: [Recipe.recommendedTag],
+      items: [
+        ('Turkey mince', 150),
+        ('Sweet potato', 1),
+        ('Broccoli', 150),
+        ('Olive oil', 5),
+      ],
+      steps: [
+        'Cut the sweet potato into fries and bake at 200°C for 30 minutes.',
+        'Shape the turkey into patties and fry in the oil 5 minutes per side, until cooked through.',
+        'Steam the broccoli and serve.',
+      ],
+      spices: ['Salt', 'Paprika'],
+    ),
+    _r(
+      id: 'coach-yogurt-walnuts-honey',
+      name: 'Greek yogurt with walnuts',
+      slots: {MealSlot.snack},
+      minutes: 2,
+      tags: [Recipe.recommendedTag, 'veggie'],
+      items: [('Greek yogurt', 200), ('Walnuts', 20), ('Honey', 21)],
+      steps: ['Top the yogurt with the walnuts and honey.'],
+    ),
+    _r(
+      id: 'coach-eggs-smoked-salmon',
+      name: 'Scrambled eggs with smoked salmon',
+      slots: {MealSlot.breakfast},
+      minutes: 10,
+      tags: [Recipe.recommendedTag],
+      items: [
+        ('Eggs', 3),
+        ('Smoked salmon', 100),
+        ('Avocado', 0.5),
+        ('Rye bread', 2),
+      ],
+      steps: [
+        'Scramble the eggs gently in a non-stick pan.',
+        'Serve on the bread with the salmon and sliced avocado.',
+      ],
+      spices: ['Black pepper', 'Dill'],
+    ),
+    _r(
+      id: 'coach-sardines-quinoa',
+      name: 'Grilled sardines with quinoa',
+      slots: {MealSlot.lunch, MealSlot.dinner},
+      minutes: 25,
+      tags: [Recipe.recommendedTag],
+      items: [
+        ('Sardines', 150),
+        ('Quinoa', 150),
+        ('Mixed salad leaves', 200),
+        ('Olive oil', 20),
+        ('Vinegar', 10),
+      ],
+      steps: [
+        'Cook the quinoa for 15 minutes.',
+        'Grill the sardines 3 minutes per side.',
+        'Toss the salad with the oil and vinegar and serve.',
+      ],
+      spices: ['Salt'],
+    ),
+    _r(
+      id: 'coach-celery-peanut-butter',
+      name: 'Celery with peanut butter',
+      slots: {MealSlot.snack},
+      minutes: 3,
+      tags: [Recipe.recommendedTag, 'veggie'],
+      items: [('Celery', 150), ('Peanut butter', 32)],
+      steps: ['Cut the celery into sticks and dip them in the peanut butter.'],
+    ),
+    _r(
+      id: 'coach-yogurt-granola-raspberries',
+      name: 'Greek yogurt with granola',
+      slots: {MealSlot.breakfast},
+      minutes: 3,
+      tags: [Recipe.recommendedTag, 'veggie'],
+      items: [('Greek yogurt', 200), ('Granola', 50), ('Raspberries', 100)],
+      steps: ['Top the yogurt with the granola and raspberries.'],
+    ),
+    _r(
+      id: 'coach-lamb-chops-couscous',
+      name: 'Lamb chops with vegetable couscous',
+      slots: {MealSlot.lunch, MealSlot.dinner},
+      minutes: 30,
+      tags: [Recipe.recommendedTag],
+      items: [
+        ('Lamb chops', 150),
+        ('Couscous', 65),
+        ('Zucchini', 0.4),
+        ('Bell pepper', 0.5),
+        ('Olive oil', 15),
+      ],
+      steps: [
+        'Roast the diced vegetables with the oil at 200°C for 20 minutes.',
+        'Pour boiling water over the couscous, cover and leave for 5 minutes.',
+        'Grill the lamb chops 3–4 minutes per side and serve.',
+      ],
+      spices: ['Salt', 'Cumin'],
+    ),
+    _r(
+      id: 'coach-banana-cottage',
+      name: 'Banana and cottage cheese',
+      slots: {MealSlot.snack},
+      minutes: 3,
+      tags: [Recipe.recommendedTag, 'veggie'],
+      items: [('Banana', 1.15), ('Cottage cheese', 100)],
+      steps: ['Slice the banana over the cottage cheese.'],
+    ),
   ]);
 
   static List<Recipe> _remote = const [];
   static List<Recipe> _custom = const [];
   static Set<String> _hidden = const {};
+  static Set<Allergen> _allergens = const {};
   static List<Recipe>? _all;
   static List<Recipe>? _available;
   static Map<String, Recipe>? _byId;
@@ -1436,11 +2062,26 @@ abstract final class Recipes {
 
   static bool isHidden(String id) => _hidden.contains(id);
 
-  /// Rețetele din care se poate alege (fără cele eliminate).
+  /// Alergiile utilizatorului: rețetele cu acești alergeni nu se propun.
+  static Set<Allergen> get allergens => _allergens;
+
+  /// Rețeta conține (sau ar putea conține) un alergen al utilizatorului.
+  static bool isUnsafe(String id) {
+    final r = byId[id];
+    return r != null && !FoodAllergens.isSafe(r, _allergens);
+  }
+
+  /// Rețetele din care se poate alege (fără cele eliminate și fără cele cu
+  /// alergenii utilizatorului).
   static List<Recipe> get available => _available ??= [
     for (final r in all)
-      if (!_hidden.contains(r.id)) r,
+      if (!_hidden.contains(r.id) && FoodAllergens.isSafe(r, _allergens)) r,
   ];
+
+  static void setAllergens(Set<Allergen> allergens) {
+    _allergens = Set.unmodifiable(allergens);
+    _changed();
+  }
 
   static void setHidden(Set<String> ids) {
     _hidden = Set.unmodifiable(ids);

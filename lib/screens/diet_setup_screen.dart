@@ -5,14 +5,17 @@ import '../data/recipes.dart';
 import '../models/diet.dart';
 import '../models/nutrition.dart';
 import '../models/settings.dart';
+import '../services/my_kitchen.dart';
 import '../services/plan_store.dart';
 import '../services/settings_store.dart';
 import '../theme/health.dart';
 import '../widgets/flair.dart';
 import '../widgets/sheets.dart';
 import 'body_profile_screen.dart';
+import 'food_prefs_screen.dart';
 import 'recipe_editor_screen.dart';
 import '../services/haptics.dart';
+import '../widgets/glass.dart';
 
 /// Ce s-a întâmplat în ecranul de configurare.
 enum DietSetupResult { generated, saved }
@@ -104,6 +107,11 @@ class _DietSetupScreenState extends State<DietSetupScreen> {
 
   Future<void> _generate() async {
     if (_kcalValue == null || _busy) return;
+    // Prima dată întrebăm ce nu-i place și ce alergii are.
+    if (!MyKitchen.foodPrefsReviewed) {
+      final ok = await _openFoodPrefs(generating: true);
+      if (!ok || !mounted) return;
+    }
     if (widget.plan.plannedMeals() > 0) {
       final ok = await showCupertinoDialog<bool>(
         context: context,
@@ -133,6 +141,22 @@ class _DietSetupScreenState extends State<DietSetupScreen> {
     await widget.plan.generateWeek(s);
     if (!mounted) return;
     Navigator.of(context).pop(DietSetupResult.generated);
+  }
+
+  Future<bool> _openFoodPrefs({bool generating = false}) async {
+    final saved = await openFoodPrefs(
+      context,
+      settings: widget.settings,
+      plan: widget.plan,
+      generating: generating,
+    );
+    if (!mounted) return saved;
+    // Micul-dejun preferat a fost scos: revenim la „No preference”.
+    final gone = !Recipes.available.any((r) => r.id == _diet.breakfastId);
+    setState(() {
+      if (gone) _diet = _diet.copyWith(breakfastId: () => null);
+    });
+    return saved;
   }
 
   Future<void> _saveOnly() async {
@@ -171,6 +195,7 @@ class _DietSetupScreenState extends State<DietSetupScreen> {
                   children: [
                     _fastingSection(context),
                     _structureSection(context),
+                    _foodPrefsSection(context),
                     if (_diet.structure.slots.contains(MealSlot.breakfast))
                       _breakfastSection(context),
                     _proteinSection(context),
@@ -214,7 +239,7 @@ class _DietSetupScreenState extends State<DietSetupScreen> {
             padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
             child: SizedBox(
               width: double.infinity,
-              child: CupertinoSlidingSegmentedControl<FastingWindow>(
+              child: GlassSegmentedControl<FastingWindow>(
                 groupValue: _diet.window,
                 onValueChanged: (v) =>
                     _setDiet(_diet.copyWith(window: v ?? FastingWindow.w16)),
@@ -281,6 +306,19 @@ class _DietSetupScreenState extends State<DietSetupScreen> {
                 : null,
             onTap: () => _setDiet(_diet.copyWith(structure: st)),
           ),
+      ],
+    );
+  }
+
+  Widget _foodPrefsSection(BuildContext context) {
+    return CupertinoListSection.insetGrouped(
+      children: [
+        CupertinoListTile(
+          title: const Text('Allergies & dislikes'),
+          subtitle: Text(foodPrefsSummary()),
+          trailing: const CupertinoListTileChevron(),
+          onTap: _openFoodPrefs,
+        ),
       ],
     );
   }

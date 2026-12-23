@@ -8,6 +8,7 @@ import '../theme/health.dart';
 import '../widgets/flair.dart';
 import 'food_picker.dart';
 import 'recipe_editor_screen.dart';
+import '../widgets/glass.dart';
 
 /// Rețetele și produsele tale.
 Future<void> openMyKitchen(BuildContext context, {PlanStore? plan}) {
@@ -66,7 +67,7 @@ class _MyKitchenScreenState extends State<MyKitchenScreen> {
             children: [
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-                child: CupertinoSlidingSegmentedControl<_Tab>(
+                child: GlassSegmentedControl<_Tab>(
                   groupValue: _tab,
                   onValueChanged: (t) =>
                       setState(() => _tab = t ?? _Tab.recipes),

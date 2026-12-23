@@ -1,0 +1,8 @@
+{
+  // Fișierele din database/ sunt PostgreSQL (Supabase), nu Microsoft SQL Server.
+  // Fără asta, extensia mssql le verifică drept T-SQL și arată erori false.
+  "mssql.intelliSense.enableErrorChecking": false,
+  "mssql.intelliSense.enableSuggestions": false,
+  "mssql.intelliSense.enableIntelliSense": false,
+  "mssql.autoDisableNonTSqlLanguageService": true
+}

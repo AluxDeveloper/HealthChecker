@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sarcini/main.dart';
+import 'package:sarcini/widgets/glass.dart';
 import 'package:sarcini/models/task.dart';
 import 'package:sarcini/services/task_remote.dart';
 import 'package:sarcini/services/task_store.dart';
@@ -210,7 +211,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(
       find.descendant(
-        of: find.byType(CupertinoTabBar),
+        of: find.byType(GlassTabBar),
         matching: find.text('Tasks'),
       ),
     );

@@ -145,6 +145,12 @@ class Recipe {
 
   static const customPrefix = 'my-';
 
+  /// Rețetă aleasă de antrenor (eticheta „Recommended”). Merge și pentru
+  /// rețetele din baza de date care au acest tag.
+  bool get recommended => tags.contains(recommendedTag);
+
+  static const recommendedTag = 'recommended';
+
   /// Aceeași rețetă cu alte valori nutriționale.
   Recipe withNutrition({
     required int kcal,

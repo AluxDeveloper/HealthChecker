@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:flutter/services.dart';
@@ -25,6 +26,7 @@ import 'recipe_library.dart';
 import 'pantry_screen.dart';
 import '../services/haptics.dart';
 import '../services/my_kitchen.dart';
+import '../widgets/glass.dart';
 
 /// Mesele: planul pe zile, toate rețetele și lista de cumpărături.
 class MealsScreen extends StatefulWidget {
@@ -46,6 +48,7 @@ class MealsScreen extends StatefulWidget {
 class _MealsScreenState extends State<MealsScreen> {
   int _view = 0; // 0 planul, 1 rețetele, 2 cumpărăturile
   int _dayOffset = 0;
+  int _dir = 1; // direcția ultimei schimbări de zi
   final _custom = TextEditingController();
 
   /// Ultima rețetă eliminată: butonul „Restore” din colț.
@@ -289,7 +292,7 @@ class _MealsScreenState extends State<MealsScreen> {
               SliverPadding(
                 padding: const EdgeInsets.fromLTRB(16, 6, 16, 6),
                 sliver: SliverToBoxAdapter(
-                  child: CupertinoSlidingSegmentedControl<int>(
+                  child: GlassSegmentedControl<int>(
                     groupValue: _view,
                     onValueChanged: (v) {
                       _tick();
@@ -326,7 +329,7 @@ class _MealsScreenState extends State<MealsScreen> {
                 ],
                 _ => _shopSlivers(context, list),
               },
-              const SliverToBoxAdapter(child: SizedBox(height: 90)),
+              const TabBarSpace(extra: 24),
             ],
           );
           final removed = _view == 1 ? _removed : null;
@@ -480,6 +483,16 @@ class _MealsScreenState extends State<MealsScreen> {
 
   // ── Ziua ─────────────────────────────────────────────────────
 
+  /// Schimbă ziua (cu direcția, pentru animația laterală).
+  void _goToDay(int offset) {
+    if (offset < 0 || offset > 6 || offset == _dayOffset) return;
+    _tick();
+    setState(() {
+      _dir = offset > _dayOffset ? 1 : -1;
+      _dayOffset = offset;
+    });
+  }
+
   List<Widget> _daySlivers(BuildContext context) {
     final s = widget.settings.value;
     final meals = plan.mealsOn(_day);
@@ -487,12 +500,68 @@ class _MealsScreenState extends State<MealsScreen> {
     final totals = DayTotals.of(menu);
     final eaten = DayTotals.of(menu.where((m) => m.$2.eaten));
     final targets = _targetsFor(_day);
-    final secondary = CupertinoColors.secondaryLabel.resolveFrom(context);
-    final label = CupertinoColors.label.resolveFrom(context);
-    final onTarget =
-        menu.isNotEmpty &&
-        totals.kcalOnTarget(targets) &&
-        totals.proteinOnTarget(targets);
+    final slots = _slotsFor(_day);
+    final reduce = MediaQuery.disableAnimationsOf(context);
+
+    // Azi: următoarea masă nebifată, după oră.
+    MealSlot? next;
+    if (_dayOffset == 0) {
+      final hour = widget.journey.now.hour;
+      final open = [
+        for (final slot in slots)
+          if (meals[slot] case final m? when !m.eaten) slot,
+      ];
+      next =
+          open.where((slot) => s.diet.hourOf(slot) >= hour).firstOrNull ??
+          open.lastOrNull;
+    }
+
+    final day = Column(
+      key: ValueKey(_dayOffset),
+      children: [
+        _DaySummary(
+          totals: totals,
+          eaten: eaten,
+          targets: targets,
+          future: _dayOffset > 0,
+          mealsEaten: menu.where((m) => m.$2.eaten).length,
+          mealsPlanned: menu.length,
+          coverage: s.diet.structure.coverage,
+        ),
+        const SizedBox(height: 12),
+        for (final slot in slots)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 10),
+            child: AnimatedSwitcher(
+              duration: Duration(milliseconds: reduce ? 0 : 280),
+              child: switch ((
+                meals[slot],
+                Recipes.byId[meals[slot]?.recipeId],
+              )) {
+                (final PlannedMeal m, final Recipe r) => _MealCard(
+                  key: ValueKey('${r.id}-${slot.name}-$_dayOffset'),
+                  label: s.diet.labelOf(slot),
+                  hour: s.diet.hourOf(slot),
+                  meal: m,
+                  recipe: r,
+                  upNext: slot == next,
+                  onOpen: () => _detail(_day, slot),
+                  onSwap: () => _options(_day, slot),
+                  onEaten: () {
+                    if (_haptics) Haptics.light();
+                    plan.toggleEaten(_day, slot);
+                  },
+                ),
+                _ => _EmptySlot(
+                  key: ValueKey('empty-${slot.name}-$_dayOffset'),
+                  label: s.diet.labelOf(slot),
+                  onTap: () => _options(_day, slot),
+                ),
+              },
+            ),
+          ),
+      ],
+    );
 
     return [
       SliverToBoxAdapter(
@@ -505,143 +574,55 @@ class _MealsScreenState extends State<MealsScreen> {
             separatorBuilder: (_, _) => const SizedBox(width: 8),
             itemBuilder: (context, i) {
               final d = addDays(_today, i);
+              final dayMenu = plan.menuOn(d);
               return _DayChip(
                 day: d,
                 today: i == 0,
                 selected: i == _dayOffset,
-                meals: plan.mealsOn(d).length,
-                onTap: () {
-                  _tick();
-                  setState(() => _dayOffset = i);
-                },
+                meals: dayMenu.length,
+                eaten: dayMenu.where((m) => m.$2.eaten).length,
+                onTap: () => _goToDay(i),
               );
             },
           ),
         ),
       ),
       SliverPadding(
-        padding: const EdgeInsets.symmetric(horizontal: 16),
+        padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
         sliver: SliverToBoxAdapter(
-          child: AppCard(
-            padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.baseline,
-                  textBaseline: TextBaseline.alphabetic,
-                  children: [
-                    Text(
-                      thousands(totals.kcal),
-                      style: TextStyle(
-                        fontSize: 26,
-                        fontWeight: FontWeight.w800,
-                        color: label,
-                        fontFeatures: const [FontFeature.tabularFigures()],
-                      ),
-                    ),
-                    Text(
-                      ' / ${thousands(targets.kcal)} kcal',
-                      style: TextStyle(fontSize: 15, color: secondary),
-                    ),
-                    const Spacer(),
-                    if (menu.isNotEmpty)
-                      Tag(
-                        onTarget ? 'On target' : 'Off target',
-                        color: onTarget
-                            ? HealthColors.teal.resolveFrom(context)
-                            : CupertinoColors.systemOrange.resolveFrom(context),
-                      ),
-                  ],
-                ),
-                const SizedBox(height: 8),
-                ProgressLine(
-                  progress: targets.kcal == 0 ? 0 : totals.kcal / targets.kcal,
-                  color: HealthColors.crimson.resolveFrom(context),
-                  height: 6,
-                ),
-                const SizedBox(height: 12),
-                Row(
-                  children: [
-                    Text(
-                      '${totals.protein} g protein',
-                      style: TextStyle(
-                        fontSize: 15,
-                        fontWeight: FontWeight.w600,
-                        color: label,
-                      ),
-                    ),
-                    const Spacer(),
-                    Text(
-                      'goal ${targets.proteinMin}–${targets.proteinMax} g',
-                      style: TextStyle(fontSize: 13.5, color: secondary),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 8),
-                ProgressLine(
-                  progress: targets.proteinMin == 0
-                      ? 0
-                      : totals.protein / targets.proteinMin,
-                  color: HealthColors.medicalBlue.resolveFrom(context),
-                  height: 6,
-                ),
-                if (eaten.kcal > 0) ...[
-                  const SizedBox(height: 10),
-                  Text(
-                    'Eaten so far: ${thousands(eaten.kcal)} kcal · '
-                    '${eaten.protein} g protein',
-                    style: TextStyle(fontSize: 13, color: secondary),
+          // Trage spre stânga sau dreapta ca să schimbi ziua.
+          child: GestureDetector(
+            behavior: HitTestBehavior.translucent,
+            onHorizontalDragEnd: (d) {
+              final v = d.primaryVelocity ?? 0;
+              if (v < -250) _goToDay(_dayOffset + 1);
+              if (v > 250) _goToDay(_dayOffset - 1);
+            },
+            child: AnimatedSwitcher(
+              duration: Duration(milliseconds: reduce ? 0 : 320),
+              switchInCurve: Curves.easeOutCubic,
+              switchOutCurve: Curves.easeInCubic,
+              layoutBuilder: (current, previous) => Stack(
+                alignment: Alignment.topCenter,
+                children: [...previous, ?current],
+              ),
+              transitionBuilder: (child, anim) {
+                final incoming = child.key == ValueKey(_dayOffset);
+                final begin = Offset((incoming ? 1 : -1) * _dir * 0.35, 0);
+                return FadeTransition(
+                  opacity: anim,
+                  child: SlideTransition(
+                    position: Tween(
+                      begin: begin,
+                      end: Offset.zero,
+                    ).animate(anim),
+                    child: child,
                   ),
-                ],
-                if (s.diet.structure.coverage < 0.99) ...[
-                  const SizedBox(height: 10),
-                  Text(
-                    'Your plan covers ${(s.diet.structure.coverage * 100).round()}% '
-                    'of your day. The rest is up to you.',
-                    style: TextStyle(fontSize: 13, color: secondary),
-                  ),
-                ],
-              ],
+                );
+              },
+              child: day,
             ),
           ),
-        ),
-      ),
-      SliverPadding(
-        padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
-        sliver: SliverList.list(
-          children: [
-            for (final slot in _slotsFor(_day))
-              Padding(
-                padding: const EdgeInsets.only(bottom: 10),
-                child: AnimatedSwitcher(
-                  duration: const Duration(milliseconds: 280),
-                  child: switch ((
-                    meals[slot],
-                    Recipes.byId[meals[slot]?.recipeId],
-                  )) {
-                    (final PlannedMeal m, final Recipe r) => _MealCard(
-                      key: ValueKey('${r.id}-${slot.name}-$_dayOffset'),
-                      label: s.diet.labelOf(slot),
-                      hour: s.diet.hourOf(slot),
-                      meal: m,
-                      recipe: r,
-                      onOpen: () => _detail(_day, slot),
-                      onSwap: () => _options(_day, slot),
-                      onEaten: () {
-                        if (_haptics) Haptics.light();
-                        plan.toggleEaten(_day, slot);
-                      },
-                    ),
-                    _ => _EmptySlot(
-                      key: ValueKey('empty-${slot.name}-$_dayOffset'),
-                      label: s.diet.labelOf(slot),
-                      onTap: () => _options(_day, slot),
-                    ),
-                  },
-                ),
-              ),
-          ],
         ),
       ),
     ];
@@ -718,7 +699,7 @@ class _MealsScreenState extends State<MealsScreen> {
                         ),
                       ),
                     ),
-                    CupertinoSlidingSegmentedControl<int>(
+                    GlassSegmentedControl<int>(
                       groupValue: plan.shoppingDays,
                       onValueChanged: (v) {
                         _tick();
@@ -1007,7 +988,167 @@ class _EmptySlot extends StatelessWidget {
   }
 }
 
-/// O masă din ziua aleasă: rețeta, porția și cifrele ei.
+/// Rezumatul zilei: un inel cu ce ai mâncat (sau ce e planificat, pentru
+/// zilele care urmează) față de țintă, plus proteinele și mesele bifate.
+class _DaySummary extends StatelessWidget {
+  const _DaySummary({
+    required this.totals,
+    required this.eaten,
+    required this.targets,
+    required this.future,
+    required this.mealsEaten,
+    required this.mealsPlanned,
+    required this.coverage,
+  });
+
+  final DayTotals totals;
+  final DayTotals eaten;
+  final DayTargets targets;
+  final bool future;
+  final int mealsEaten;
+  final int mealsPlanned;
+  final double coverage;
+
+  @override
+  Widget build(BuildContext context) {
+    final secondary = CupertinoColors.secondaryLabel.resolveFrom(context);
+    final label = CupertinoColors.label.resolveFrom(context);
+    final red = HealthColors.crimson.resolveFrom(context);
+    final track = CupertinoColors.tertiarySystemFill.resolveFrom(context);
+    final shown = future ? totals : eaten;
+    final onTarget =
+        mealsPlanned > 0 &&
+        totals.kcalOnTarget(targets) &&
+        totals.proteinOnTarget(targets);
+    final ringValue = targets.kcal == 0 ? 0.0 : shown.kcal / targets.kcal;
+
+    return AppCard(
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 14),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              TweenAnimationBuilder<double>(
+                tween: Tween(end: ringValue.clamp(0.0, 1.0)),
+                duration: MediaQuery.disableAnimationsOf(context)
+                    ? Duration.zero
+                    : const Duration(milliseconds: 700),
+                curve: Curves.easeOutCubic,
+                builder: (context, v, _) => SizedBox.square(
+                  dimension: 92,
+                  child: CustomPaint(
+                    painter: RingPainter(
+                      progress: v,
+                      color: red,
+                      track: track,
+                      stroke: 9,
+                    ),
+                    child: Center(
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            thousands(shown.kcal),
+                            style: TextStyle(
+                              fontSize: 20,
+                              fontWeight: FontWeight.w800,
+                              color: label,
+                              fontFeatures: const [
+                                FontFeature.tabularFigures(),
+                              ],
+                            ),
+                          ),
+                          Text(
+                            future ? 'planned' : 'kcal eaten',
+                            style: TextStyle(fontSize: 11, color: secondary),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 16),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      future
+                          ? 'Planned for the day'
+                          : mealsPlanned == 0
+                          ? 'Nothing planned'
+                          : mealsEaten == mealsPlanned
+                          ? 'All meals eaten'
+                          : '$mealsEaten of $mealsPlanned meals eaten',
+                      style: TextStyle(
+                        fontSize: 17,
+                        fontWeight: FontWeight.w700,
+                        color: label,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      'Target ${thousands(targets.kcal)} kcal',
+                      style: TextStyle(fontSize: 13.5, color: secondary),
+                    ),
+                    if (mealsPlanned > 0) ...[
+                      const SizedBox(height: 8),
+                      Tag(
+                        onTarget ? 'Plan on target' : 'Plan off target',
+                        color: onTarget
+                            ? HealthColors.teal.resolveFrom(context)
+                            : CupertinoColors.systemOrange.resolveFrom(context),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 14),
+          Row(
+            children: [
+              Text(
+                'Protein',
+                style: TextStyle(
+                  fontSize: 14.5,
+                  fontWeight: FontWeight.w600,
+                  color: label,
+                ),
+              ),
+              const Spacer(),
+              Text(
+                '${shown.protein} g · goal ${targets.proteinMin}–${targets.proteinMax} g',
+                style: TextStyle(fontSize: 13.5, color: secondary),
+              ),
+            ],
+          ),
+          const SizedBox(height: 7),
+          ProgressLine(
+            progress: targets.proteinMin == 0
+                ? 0
+                : shown.protein / targets.proteinMin,
+            color: red,
+            height: 6,
+          ),
+          if (coverage < 0.99) ...[
+            const SizedBox(height: 10),
+            Text(
+              'Your plan covers ${(coverage * 100).round()}% of your day. '
+              'The rest is up to you.',
+              style: TextStyle(fontSize: 12.5, color: secondary),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+/// O masă din ziua aleasă: bifezi cercul când ai mâncat-o, atingi cardul
+/// pentru rețetă, „Swap” (sau ținut apăsat) pentru altă rețetă.
 class _MealCard extends StatelessWidget {
   const _MealCard({
     super.key,
@@ -1015,6 +1156,7 @@ class _MealCard extends StatelessWidget {
     required this.hour,
     required this.meal,
     required this.recipe,
+    required this.upNext,
     required this.onOpen,
     required this.onSwap,
     required this.onEaten,
@@ -1024,6 +1166,7 @@ class _MealCard extends StatelessWidget {
   final int hour;
   final PlannedMeal meal;
   final Recipe recipe;
+  final bool upNext;
   final VoidCallback onOpen;
   final VoidCallback onSwap;
   final VoidCallback onEaten;
@@ -1031,102 +1174,171 @@ class _MealCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final secondary = CupertinoColors.secondaryLabel.resolveFrom(context);
-    final teal = HealthColors.teal.resolveFrom(context);
-    return AppCard(
+    final red = HealthColors.crimson.resolveFrom(context);
+    final eaten = meal.eaten;
+    final card = AppCard(
       onTap: onOpen,
-      padding: const EdgeInsets.fromLTRB(14, 12, 6, 8),
+      padding: const EdgeInsets.fromLTRB(14, 12, 8, 10),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            '${label.toUpperCase()} · ${hour.toString().padLeft(2, '0')}:00',
-            style: TextStyle(
-              fontSize: 12,
-              fontWeight: FontWeight.w700,
-              letterSpacing: 0.5,
-              color: secondary,
-            ),
+          Row(
+            children: [
+              Text(
+                '${label.toUpperCase()} · ${hour.toString().padLeft(2, '0')}:00',
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w700,
+                  letterSpacing: 0.5,
+                  color: upNext ? red : secondary,
+                ),
+              ),
+              if (upNext) ...[
+                const SizedBox(width: 8),
+                Tag('Up next', color: red),
+              ],
+            ],
           ),
           const SizedBox(height: 8),
           Row(
             children: [
-              RecipeMark(recipe: recipe, size: 46),
+              AnimatedOpacity(
+                opacity: eaten ? 0.5 : 1,
+                duration: const Duration(milliseconds: 250),
+                child: RecipeMark(recipe: recipe, size: 48),
+              ),
               const SizedBox(width: 12),
               Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      recipe.name,
-                      style: TextStyle(
-                        fontSize: 16.5,
-                        fontWeight: FontWeight.w700,
-                        color: CupertinoColors.label.resolveFrom(context),
-                        decoration: meal.eaten
-                            ? TextDecoration.lineThrough
-                            : null,
+                child: AnimatedOpacity(
+                  opacity: eaten ? 0.55 : 1,
+                  duration: const Duration(milliseconds: 250),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        recipe.name,
+                        style: TextStyle(
+                          fontSize: 16.5,
+                          fontWeight: FontWeight.w700,
+                          color: CupertinoColors.label.resolveFrom(context),
+                          decoration: eaten ? TextDecoration.lineThrough : null,
+                        ),
                       ),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      '${portionLabel(meal.portion)} portion · '
-                      '${meal.kcalOf(recipe)} kcal · '
-                      '${meal.proteinOf(recipe)} g protein',
-                      style: TextStyle(fontSize: 13, color: secondary),
-                    ),
-                  ],
+                      const SizedBox(height: 2),
+                      Text(
+                        '${meal.kcalOf(recipe)} kcal · '
+                        '${meal.proteinOf(recipe)} g protein · '
+                        '${recipe.minutes} min',
+                        style: TextStyle(fontSize: 13, color: secondary),
+                      ),
+                    ],
+                  ),
                 ),
               ),
+              _EatenButton(eaten: eaten, onTap: onEaten),
             ],
           ),
           const SizedBox(height: 4),
           Row(
             children: [
+              const SizedBox(width: 60),
               CupertinoButton(
-                padding: const EdgeInsets.symmetric(horizontal: 0),
-                minimumSize: const Size(30, 32),
+                padding: EdgeInsets.zero,
+                minimumSize: const Size(30, 30),
                 onPressed: onSwap,
-                child: const Text('Swap', style: TextStyle(fontSize: 14.5)),
-              ),
-              const SizedBox(width: 16),
-              Text(
-                '${recipe.minutes} min · recipe',
-                style: TextStyle(fontSize: 13, color: secondary),
-              ),
-              const Spacer(),
-              CupertinoButton(
-                padding: const EdgeInsets.symmetric(horizontal: 10),
-                minimumSize: const Size(30, 32),
-                onPressed: onEaten,
-                child: Row(
+                child: const Row(
+                  mainAxisSize: MainAxisSize.min,
                   children: [
-                    AnimatedSwitcher(
-                      duration: const Duration(milliseconds: 250),
-                      transitionBuilder: (c, a) =>
-                          ScaleTransition(scale: a, child: c),
-                      child: Icon(
-                        meal.eaten
-                            ? CupertinoIcons.checkmark_circle_fill
-                            : CupertinoIcons.circle,
-                        key: ValueKey(meal.eaten),
-                        color: meal.eaten ? teal : secondary,
-                      ),
-                    ),
-                    const SizedBox(width: 5),
-                    Text(
-                      meal.eaten ? 'Eaten' : 'Mark eaten',
-                      style: TextStyle(
-                        fontSize: 14,
-                        fontWeight: FontWeight.w600,
-                        color: meal.eaten ? teal : secondary,
-                      ),
-                    ),
+                    Icon(CupertinoIcons.arrow_2_squarepath, size: 16),
+                    SizedBox(width: 4),
+                    Text('Swap', style: TextStyle(fontSize: 14.5)),
                   ],
                 ),
+              ),
+              const SizedBox(width: 12),
+              Text(
+                '${portionLabel(meal.portion)} portion',
+                style: TextStyle(fontSize: 13, color: secondary),
               ),
             ],
           ),
         ],
+      ),
+    );
+    return GestureDetector(
+      onLongPress: () {
+        Haptics.medium();
+        onSwap();
+      },
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(
+            color: upNext
+                ? red.withValues(alpha: 0.7)
+                : const Color(0x00000000),
+            width: 1.5,
+          ),
+        ),
+        child: card,
+      ),
+    );
+  }
+}
+
+/// Cercul mare din dreapta mesei: gol, apoi plin cu bifă când e mâncată.
+class _EatenButton extends StatelessWidget {
+  const _EatenButton({required this.eaten, required this.onTap});
+
+  final bool eaten;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final red = HealthColors.crimson.resolveFrom(context);
+    final idle = CupertinoColors.tertiaryLabel.resolveFrom(context);
+    return Semantics(
+      button: true,
+      checked: eaten,
+      label: eaten ? 'Eaten' : 'Mark eaten',
+      excludeSemantics: true,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.all(8),
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 260),
+            curve: Curves.easeOutBack,
+            width: 34,
+            height: 34,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: eaten ? red : const Color(0x00000000),
+              border: Border.all(color: eaten ? red : idle, width: 2),
+              boxShadow: eaten
+                  ? [
+                      BoxShadow(
+                        color: red.withValues(alpha: 0.35),
+                        blurRadius: 10,
+                      ),
+                    ]
+                  : null,
+            ),
+            child: AnimatedSwitcher(
+              duration: const Duration(milliseconds: 220),
+              transitionBuilder: (c, a) => ScaleTransition(scale: a, child: c),
+              child: eaten
+                  ? const Icon(
+                      CupertinoIcons.checkmark,
+                      key: ValueKey(true),
+                      size: 18,
+                      color: CupertinoColors.white,
+                    )
+                  : const SizedBox(key: ValueKey(false)),
+            ),
+          ),
+        ),
       ),
     );
   }
@@ -1205,6 +1417,7 @@ class _DayChip extends StatelessWidget {
     required this.today,
     required this.selected,
     required this.meals,
+    required this.eaten,
     required this.onTap,
   });
 
@@ -1212,6 +1425,9 @@ class _DayChip extends StatelessWidget {
   final bool today;
   final bool selected;
   final int meals;
+
+  /// Câte dintre mese au fost bifate (punctele pline).
+  final int eaten;
   final VoidCallback onTap;
 
   @override
@@ -1266,16 +1482,22 @@ class _DayChip extends StatelessWidget {
             Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                for (var i = 0; i < 4; i++)
+                // plin = mâncată, estompat = planificată
+                for (var i = 0; i < math.max(meals, 3); i++)
                   Container(
-                    width: 4,
-                    height: 4,
+                    width: 5,
+                    height: 5,
                     margin: const EdgeInsets.symmetric(horizontal: 1),
                     decoration: BoxDecoration(
                       shape: BoxShape.circle,
-                      color: i < meals
-                          ? (selected ? CupertinoColors.white : accent)
-                          : fg.withValues(alpha: 0.15),
+                      color: (selected ? CupertinoColors.white : accent)
+                          .withValues(
+                            alpha: i < eaten
+                                ? 1
+                                : i < meals
+                                ? 0.4
+                                : 0.12,
+                          ),
                     ),
                   ),
               ],

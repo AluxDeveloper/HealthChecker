@@ -60,7 +60,7 @@ CREATE INDEX IF NOT EXISTS diet_options_meal_types_idx
 
 -- updated_at se actualizează singur.
 CREATE OR REPLACE FUNCTION touch_updated_at() RETURNS trigger
-LANGUAGE plpgsql AS $$
+LANGUAGE plpgsql SET search_path = '' AS $$
 BEGIN
   NEW.updated_at := now();
   RETURN NEW;
@@ -153,7 +153,8 @@ DROP POLICY IF EXISTS "ingredientele optiunilor publicate" ON diet_option_ingred
 CREATE POLICY "ingredientele optiunilor publicate" ON diet_option_ingredients
   FOR SELECT TO anon, authenticated
   USING (EXISTS (SELECT 1 FROM diet_options o
-                 WHERE o.id = option_id AND o.is_published));
+                 WHERE o.id = diet_option_ingredients.option_id
+                   AND o.is_published));
 
 REVOKE ALL ON diet_options, diet_option_ingredients FROM anon, authenticated;
 GRANT SELECT ON diet_options, diet_option_ingredients TO anon, authenticated;
@@ -189,7 +190,7 @@ VALUES
    ARRAY['veggie', 'high protein'],
    ARRAY['Blend the oats, eggs and banana into a thick batter.', 'Cook small pancakes in a non-stick pan, 2 minutes per side.', 'Serve with the yogurt on top.'],
    ARRAY['Cinnamon'], 'app'),
-  ('yogurt-berries', 'Greek yogurt with berries', ARRAY['breakfast', 'snack'], 3, 382, 30, 49, 7,
+  ('yogurt-berries', 'Greek yogurt with berries & oats', ARRAY['breakfast', 'snack'], 3, 382, 30, 49, 7,
    ARRAY['veggie', 'high protein', 'quick'],
    ARRAY['Thaw the berries for a few minutes (or overnight in the fridge).', 'Layer the yogurt, berries and oats in a bowl.', 'Finish with the honey.'],
    '{}', 'app'),

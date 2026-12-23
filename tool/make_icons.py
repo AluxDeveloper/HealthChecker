@@ -14,7 +14,7 @@ def load(name):
 
 
 # iOS: pătrat plin, fără transparență (iOS rotunjește singur colțurile).
-square = load('vita_square.png').convert('RGB')
+square = load('pulsup_square.png').convert('RGB')
 ios_dir = os.path.join(ROOT, 'ios/Runner/Assets.xcassets/AppIcon.appiconset')
 with open(os.path.join(ios_dir, 'Contents.json')) as f:
     for img in json.load(f)['images']:
@@ -28,11 +28,11 @@ with open(os.path.join(ios_dir, 'Contents.json')) as f:
 
 # Android clasic: pătrat rotunjit.
 res = os.path.join(ROOT, 'android/app/src/main/res')
-rounded = load('vita_rounded.png')
+rounded = load('pulsup_rounded.png')
 legacy = {'mdpi': 48, 'hdpi': 72, 'xhdpi': 96, 'xxhdpi': 144, 'xxxhdpi': 192}
 adaptive = {'mdpi': 108, 'hdpi': 162, 'xhdpi': 216, 'xxhdpi': 324, 'xxxhdpi': 432}
-fg = load('vita_foreground.png')
-bg = load('vita_background.png').convert('RGB')
+fg = load('pulsup_foreground.png')
+bg = load('pulsup_background.png').convert('RGB')
 for density, px in legacy.items():
     d = os.path.join(res, f'mipmap-{density}')
     os.makedirs(d, exist_ok=True)

@@ -22,7 +22,9 @@ import '../theme/health.dart';
 import '../widgets/sheets.dart';
 import 'body_profile_screen.dart';
 import 'diet_setup_screen.dart';
+import 'food_prefs_screen.dart';
 import 'my_kitchen_screen.dart';
+import '../widgets/glass.dart';
 
 /// Setările: profil, nutriție și planul de mese, asistent, aspect,
 /// notificări, obiectiv, date și despre aplicație.
@@ -343,7 +345,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
   Future<void> _export() async {
     final prefs = await SharedPreferences.getInstance();
     final data = <String, dynamic>{
-      'app': 'Vita',
+      'app': 'PulsUp',
       'version': appVersion,
       'exportedAt': DateTime.now().toIso8601String(),
     };
@@ -365,6 +367,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
     }
     final hidden = prefs.getStringList('hidden_recipes_v1');
     if (hidden != null && hidden.isNotEmpty) data['hidden_recipes'] = hidden;
+    final allergens = prefs.getStringList('allergens_v1');
+    if (allergens != null && allergens.isNotEmpty) {
+      data['allergens'] = allergens;
+    }
     await Clipboard.setData(
       ClipboardData(text: const JsonEncoder.withIndent('  ').convert(data)),
     );
@@ -503,6 +509,27 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       ),
                       CupertinoListTile(
                         leading: const _Icon(
+                          CupertinoIcons.hand_thumbsdown_fill,
+                          Color(0xFFB5475B),
+                        ),
+                        title: const Text('Allergies & dislikes'),
+                        subtitle: ValueListenableBuilder<int>(
+                          valueListenable: Recipes.revision,
+                          builder: (context, _, _) => Text(foodPrefsSummary()),
+                        ),
+                        trailing: const CupertinoListTileChevron(),
+                        onTap: () async {
+                          final saved = await openFoodPrefs(
+                            context,
+                            settings: settings,
+                            plan: plan,
+                          );
+                          if (!context.mounted || !saved) return;
+                          showToast(context, 'Your choices are saved.');
+                        },
+                      ),
+                      CupertinoListTile(
+                        leading: const _Icon(
                           CupertinoIcons.book_fill,
                           Color(0xFFD08A2E),
                         ),
@@ -625,22 +652,19 @@ class _SettingsScreenState extends State<SettingsScreen> {
                             const SizedBox(height: 10),
                             SizedBox(
                               width: double.infinity,
-                              child:
-                                  CupertinoSlidingSegmentedControl<
-                                    ThemePreference
-                                  >(
-                                    groupValue: s.theme,
-                                    onValueChanged: (v) => _set(
-                                      (s) => s.copyWith(
-                                        theme: v ?? ThemePreference.system,
-                                      ),
-                                    ),
-                                    children: const {
-                                      ThemePreference.system: Text('Auto'),
-                                      ThemePreference.light: Text('Light'),
-                                      ThemePreference.dark: Text('Dark'),
-                                    },
+                              child: GlassSegmentedControl<ThemePreference>(
+                                groupValue: s.theme,
+                                onValueChanged: (v) => _set(
+                                  (s) => s.copyWith(
+                                    theme: v ?? ThemePreference.system,
                                   ),
+                                ),
+                                children: const {
+                                  ThemePreference.system: Text('Auto'),
+                                  ThemePreference.light: Text('Light'),
+                                  ThemePreference.dark: Text('Dark'),
+                                },
+                              ),
                             ),
                           ],
                         ),
@@ -822,7 +846,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   Padding(
                     padding: const EdgeInsets.fromLTRB(32, 4, 32, 40),
                     child: Text(
-                      'Vita · version $appVersion\n'
+                      'PulsUp · version $appVersion\n'
                       'Nutrition values are estimates and not medical advice.',
                       textAlign: TextAlign.center,
                       style: TextStyle(
@@ -836,6 +860,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   ),
                 ],
               ),
+              const TabBarSpace(extra: 0),
             ],
           );
         },

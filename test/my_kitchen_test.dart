@@ -59,7 +59,9 @@ void main() {
       expect(ids.toSet().length, ids.length);
       for (final r in Recipes.builtIn) {
         expect(Foods.knowsAll(r.ingredients), isTrue, reason: r.id);
-        expect(r.kcal, inInclusiveRange(150, 700), reason: r.id);
+        // Rețetele antrenorului păstrează cantitățile din planul lui.
+        final (min, max) = r.recommended ? (80, 1100) : (150, 700);
+        expect(r.kcal, inInclusiveRange(min, max), reason: r.id);
         // Energia din macronutrienți ≈ caloriile (±15%).
         final fromMacros = Food.kcalFromMacros(
           r.protein.toDouble(),

@@ -5,6 +5,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../data/foods.dart';
 import '../data/recipes.dart';
+import '../models/allergen.dart';
 import '../models/food.dart';
 import '../models/nutrition.dart';
 
@@ -16,12 +17,25 @@ abstract final class MyKitchen {
   static const _recipesKey = 'my_recipes_v1';
   static const _foodsKey = 'my_foods_v1';
   static const _hiddenKey = 'hidden_recipes_v1';
+  static const _allergensKey = 'allergens_v1';
+  static const _reviewedKey = 'food_prefs_reviewed_v1';
+
+  static bool _reviewed = false;
+
+  /// Utilizatorul a trecut deja prin „What don’t you like?”.
+  static bool get foodPrefsReviewed => _reviewed;
 
   static const maxNameLength = 60;
 
   static Future<void> load() async {
     final prefs = await SharedPreferences.getInstance();
     Recipes.setHidden({...?prefs.getStringList(_hiddenKey)});
+    final allergens = Allergen.values.asNameMap();
+    Recipes.setAllergens({
+      for (final a in prefs.getStringList(_allergensKey) ?? const <String>[])
+        ?allergens[a],
+    });
+    _reviewed = prefs.getBool(_reviewedKey) ?? false;
     Foods.setCustom(_decode(prefs.getString(_foodsKey), Food.fromJson));
     // Caloriile se recalculează oricum; nu pierdem o rețetă doar pentru că
     // un produs din ea a fost șters (și ar ieși 0 kcal).
@@ -213,6 +227,21 @@ abstract final class MyKitchen {
     Recipes.setHidden(ids);
     final prefs = await SharedPreferences.getInstance();
     await prefs.setStringList(_hiddenKey, ids.toList()..sort());
+  }
+
+  /// Alegerile din „What don’t you like?”: alergiile și rețetele scoase.
+  static Future<void> saveFoodPrefs({
+    required Set<Allergen> allergens,
+    required Set<String> hidden,
+  }) async {
+    _reviewed = true;
+    Recipes.setAllergens(allergens);
+    await _setHidden(hidden);
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setStringList(_allergensKey, [
+      for (final a in allergens) a.name,
+    ]);
+    await prefs.setBool(_reviewedKey, true);
   }
 
   /// Pentru „Export my data”.

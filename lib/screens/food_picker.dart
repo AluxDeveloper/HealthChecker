@@ -8,6 +8,7 @@ import '../services/my_kitchen.dart';
 import '../services/shopping_list.dart';
 import '../theme/health.dart';
 import '../widgets/sheets.dart';
+import '../widgets/glass.dart';
 
 /// 12.5 → „12.5”, 12.0 → „12”.
 String numText(double v) {
@@ -518,7 +519,7 @@ class _FoodEditorScreenState extends State<FoodEditorScreen> {
                   padding: const EdgeInsets.fromLTRB(14, 8, 14, 10),
                   child: SizedBox(
                     width: double.infinity,
-                    child: CupertinoSlidingSegmentedControl<Unit>(
+                    child: GlassSegmentedControl<Unit>(
                       groupValue: _unit,
                       onValueChanged: (u) =>
                           setState(() => _unit = u ?? Unit.g),

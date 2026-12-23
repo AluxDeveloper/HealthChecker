@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:ui' show ImageFilter;
 
 import 'package:cupertino_ui/cupertino_ui.dart';
 
@@ -12,6 +11,7 @@ import '../widgets/task_tile.dart';
 import 'history_screen.dart';
 import 'task_editor_sheet.dart';
 import '../services/haptics.dart';
+import '../widgets/glass.dart';
 
 /// Singurul ecran al aplicației: rezumatul zilei, lista de sarcini și adăugarea.
 class TasksScreen extends StatefulWidget {
@@ -96,6 +96,10 @@ class _TasksScreenState extends State<TasksScreen> {
           return Stack(
             children: [
               CustomScrollView(
+                // Fără sarcini totul încape pe ecran: pagina nu se derulează.
+                physics: empty && store.loaded
+                    ? const NeverScrollableScrollPhysics()
+                    : null,
                 slivers: [
                   CupertinoSliverNavigationBar(
                     largeTitle: const Row(
@@ -145,9 +149,15 @@ class _TasksScreenState extends State<TasksScreen> {
                       ),
                     ),
                     if (empty)
-                      const SliverFillRemaining(
+                      SliverFillRemaining(
                         hasScrollBody: false,
-                        child: _EmptyState(),
+                        // loc pentru bara cu „New task” și bara de taburi
+                        child: Padding(
+                          padding: EdgeInsets.only(
+                            bottom: 56 + MediaQuery.paddingOf(context).bottom,
+                          ),
+                          child: const _EmptyState(),
+                        ),
                       )
                     else ...[
                       if (pending.isNotEmpty) ...[
@@ -161,7 +171,7 @@ class _TasksScreenState extends State<TasksScreen> {
                       ],
                     ],
                   ],
-                  const SliverToBoxAdapter(child: SizedBox(height: 120)),
+                  if (!empty) const TabBarSpace(extra: 76),
                 ],
               ),
               Positioned(
@@ -264,53 +274,40 @@ class _BottomBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final accent = CupertinoTheme.of(context).primaryColor;
-    final bg = CupertinoColors.systemGroupedBackground.resolveFrom(context);
-
-    return ClipRect(
-      child: BackdropFilter(
-        filter: ImageFilter.blur(sigmaX: 20, sigmaY: 20),
-        child: Container(
-          decoration: BoxDecoration(
-            color: bg.withValues(alpha: 0.8),
-            border: Border(
-              top: BorderSide(
-                color: CupertinoColors.separator.resolveFrom(context),
-                width: 0.5,
-              ),
-            ),
-          ),
-          child: SafeArea(
-            top: false,
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(8, 4, 8, 4),
-              child: Align(
-                alignment: Alignment.centerLeft,
-                child: CupertinoButton(
-                  padding: const EdgeInsets.symmetric(horizontal: 12),
-                  onPressed: () {
-                    Haptics.light();
-                    onAdd();
-                  },
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(
-                        CupertinoIcons.plus_circle_fill,
-                        size: 26,
-                        color: accent,
-                      ),
-                      const SizedBox(width: 8),
-                      Text(
-                        'New task',
-                        style: TextStyle(
-                          fontSize: 17,
-                          fontWeight: FontWeight.w600,
-                          color: accent,
-                        ),
-                      ),
-                    ],
+    // Capsulă de sticlă care plutește deasupra barei de taburi.
+    return SafeArea(
+      top: false,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(18, 0, 18, 10),
+        child: Align(
+          alignment: Alignment.centerLeft,
+          child: Glass(
+            radius: 24,
+            child: CupertinoButton(
+              padding: const EdgeInsets.fromLTRB(14, 10, 18, 10),
+              minimumSize: const Size(44, 44),
+              onPressed: () {
+                Haptics.light();
+                onAdd();
+              },
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(
+                    CupertinoIcons.plus_circle_fill,
+                    size: 24,
+                    color: accent,
                   ),
-                ),
+                  const SizedBox(width: 8),
+                  Text(
+                    'New task',
+                    style: TextStyle(
+                      fontSize: 16.5,
+                      fontWeight: FontWeight.w600,
+                      color: accent,
+                    ),
+                  ),
+                ],
               ),
             ),
           ),

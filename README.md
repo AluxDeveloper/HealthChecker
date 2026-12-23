@@ -1,11 +1,11 @@
-# Vita – health reminders, right on time
+# PulsUp – health reminders, right on time
 
 A calm daily health companion: reminders for medication and health tasks, a
 7-day meal plan with an automatic shopping list, a short daily check-in and a
 clear view of your progress.
 
 <p align="center">
-  <img src="docs/screenshots/today.png" width="240" alt="Today: Vita and the balance score">
+  <img src="docs/screenshots/today.png" width="240" alt="Today: the assistant and the balance score">
   <img src="docs/screenshots/day.png" width="240" alt="The day as an arc, with meals and tasks">
   <img src="docs/screenshots/breathe.png" width="240" alt="One-minute guided breathing">
 </p>
@@ -17,7 +17,7 @@ clear view of your progress.
 
 ## Download (Android)
 
-### [Download Vita.apk](https://github.com/AluxDeveloper/HealthChecker/releases/latest/download/Vita.apk)
+### [Download PulsUp.apk](https://github.com/AluxDeveloper/HealthChecker/releases/latest/download/PulsUp.apk)
 
 Android 7.0 or newer. Open the link on your phone, open the file and allow
 installing from this source. To update, install the new file over the old one;
@@ -27,14 +27,15 @@ your data is kept.
 
 | | |
 | --- | --- |
-| **Vita** | A breathing sphere with one short suggestion at a time, based on your real day. Tap it for the next one. |
+| **Vita, the assistant** | A breathing sphere with one short suggestion at a time, based on your real day. Tap it for the next one. |
 | **Balance score** | 0–100 each day: plan completion, how you feel and protein. |
 | **Your day** | Meals and tasks on the sun's path from 06:00 to midnight; tick them off below. |
 | **Reminders** | Six categories (medication, hydration, activity, sleep, appointment, general), notified at the exact time. |
-| **Meals** | 7-day plan from 74 recipes plus your own; a Recipes tab to search, remove and restore dishes; the shopping list adds up ingredients by aisle and subtracts your pantry. |
+| **Meals** | 7-day plan from 116 recipes (42 marked Recommended) plus your own; allergies and dislikes are asked before the first plan; a Recipes tab to search, remove and restore dishes; the shopping list adds up ingredients by aisle and subtracts your pantry. |
 | **Check-in** | Mood, energy and a note in 10 seconds. |
 | **Breathing** | One-minute guided reset (4 · 4 · 6). Hold the sphere to start. |
-| **Progress** | 14-day balance trend, streaks, 12-week activity map, mood chart, milestones, weekly review. |
+| **Progress** | A balance ring for the week or the month; tap any day for its details. Streak, food (calories or protein), mood, milestones and the weekly review. |
+| **Design** | Red and black, with a floating glass tab bar and switches in the style of iOS 26, on iPhone and Android. |
 
 ## Your data
 

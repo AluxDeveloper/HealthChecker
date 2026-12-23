@@ -196,6 +196,53 @@ class PlanStore extends ChangeNotifier {
     return added;
   }
 
+  /// Înlocuiește mesele viitoare, nemâncate, care conțin un alergen al
+  /// utilizatorului (sau le scoate, dacă nu există alternativă). Întoarce
+  /// câte mese s-au schimbat.
+  Future<int> replaceUnsafeMeals(AppSettings settings) async {
+    final today = dayStart(_clock());
+    final uses = <String, int>{};
+    for (final day in _days.values) {
+      for (final m in day.values) {
+        uses[m.recipeId] = (uses[m.recipeId] ?? 0) + 1;
+      }
+    }
+    var changed = 0;
+    for (final key in _days.keys.toList()..sort()) {
+      if (parseDayKey(key)?.isBefore(today) ?? true) continue;
+      final meals = _days[key]!;
+      for (final slot in meals.keys.toList()) {
+        final old = meals[slot]!;
+        if (old.eaten || !Recipes.isUnsafe(old.recipeId)) continue;
+        final options = DietPlanner.alternatives(
+          slot: slot,
+          day: meals,
+          prefs: settings.diet,
+          targets: targetsOf(settings),
+          recipes: Recipes.available,
+        ).take(6).toList();
+        changed++;
+        if (options.isEmpty) {
+          meals.remove(slot);
+          continue;
+        }
+        // Dintre cele mai potrivite, cea mai puțin folosită până acum.
+        final pick = options.reduce(
+          (a, b) => (uses[b.recipe.id] ?? 0) < (uses[a.recipe.id] ?? 0) ? b : a,
+        );
+        uses[pick.recipe.id] = (uses[pick.recipe.id] ?? 0) + 1;
+        meals[slot] = PlannedMeal(
+          recipeId: pick.recipe.id,
+          servings: old.servings,
+          portion: pick.portion,
+        );
+      }
+    }
+    _days.removeWhere((_, d) => d.isEmpty);
+    if (changed > 0) await _commit();
+    return changed;
+  }
+
   /// Recalculează porțiile meselor nemâncate (ex. după ce s-au schimbat
   /// caloriile). Întoarce câte mese s-au schimbat.
   Future<int> refitPortions(AppSettings settings, {int days = 7}) async {

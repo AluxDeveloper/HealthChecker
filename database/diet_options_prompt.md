@@ -101,26 +101,37 @@ SELECT DISTINCT ON (name) name || ', ' || unit || ', ' || aisle
 FROM diet_option_ingredients ORDER BY name;
 ```
 
-Lista canonică de pornire (aceeași ca în aplicație, 85 de alimente, cu valori
+Lista canonică de pornire (aceeași ca în aplicație, 120 de alimente, cu valori
 nutriționale în `lib/data/foods.dart`; folosește-le ca rețetele noi să intre
 corect în lista de cumpărături):
 
+- Almond butter, g, pantry
+- Almond milk, ml, dairy
+- Almonds, g, pantry
 - Apples, pcs, fruit
+- Asparagus, g, vegetables
 - Avocado, pcs, fruit
+- Balsamic vinaigrette, ml, spices
 - Banana, pcs, fruit
 - Beef steak, g, protein
 - Bell pepper, pcs, vegetables
 - Black beans (canned), g, pantry
+- Blueberries, g, fruit
 - Broccoli, g, vegetables
 - Brown rice, g, grains
+- Brussels sprouts, g, vegetables
 - Buckwheat, g, grains
+- Bulgur, g, grains
 - Butter, g, dairy
 - Cabbage, g, vegetables
 - Canned tomatoes, g, pantry
 - Carrots, pcs, vegetables
+- Celery, g, vegetables
 - Cheddar, g, dairy
+- Cherry tomatoes, g, vegetables
 - Chia seeds, g, pantry
 - Chicken breast, g, protein
+- Chicken thighs, g, protein
 - Chickpeas (canned), g, pantry
 - Coconut milk (light), ml, pantry
 - Cod fillet, g, protein
@@ -132,6 +143,7 @@ corect în lista de cumpărături):
 - Edamame, g, frozen
 - Eggs, pcs, dairy
 - Feta, g, dairy
+- Flaxseeds, g, pantry
 - Flour, g, pantry
 - Frozen berries, g, frozen
 - Frozen peas, g, frozen
@@ -139,54 +151,77 @@ corect în lista de cumpărături):
 - Granola, g, grains
 - Greek yogurt, g, dairy
 - Green beans, g, frozen
+- Guacamole, g, dairy
 - Ham slices, g, protein
 - Honey, g, pantry
 - Hummus, g, dairy
+- Kefir, ml, dairy
 - Kidney beans (canned), g, pantry
+- Lamb chops, g, protein
+- Lamb leg, g, protein
 - Lean beef mince, g, protein
 - Lean beef, g, protein
 - Lemon, pcs, fruit
+- Lentils (canned), g, pantry
+- Mackerel, g, protein
+- Mango, g, fruit
 - Milk, ml, dairy
+- Mixed nuts, g, pantry
 - Mixed salad leaves, g, vegetables
 - Mozzarella, g, dairy
 - Muesli, g, grains
 - Mushrooms, g, vegetables
+- Oat flour, g, grains
 - Oats, g, grains
 - Olive oil, ml, spices
 - Onion, pcs, vegetables
 - Parmesan, g, dairy
 - Parsley, g, vegetables
+- Parsnips, g, vegetables
+- Peaches, g, fruit
 - Peanut butter, g, pantry
+- Pears, pcs, fruit
+- Pineapple, g, fruit
 - Pita bread, pcs, grains
 - Pork loin, g, protein
+- Pork tenderloin, g, protein
 - Potatoes, g, vegetables
 - Protein powder, g, pantry
+- Pumpkin seeds, g, pantry
 - Quinoa, g, grains
+- Raspberries, g, fruit
 - Red lentils, g, pantry
 - Red onion, pcs, vegetables
 - Rice cakes, pcs, grains
 - Romaine lettuce, pcs, vegetables
 - Rye bread, pcs, grains
 - Salmon fillet, g, protein
+- Sardines, g, protein
 - Shrimp, g, frozen
 - Skyr, g, dairy
+- Smoked herring, g, protein
 - Smoked salmon, g, protein
 - Sour cream, g, dairy
 - Soy sauce, ml, spices
 - Spinach, g, vegetables
 - Spring onion, pcs, vegetables
+- Strawberries, g, fruit
 - Sweet potato, pcs, vegetables
 - Sweetcorn (canned), g, pantry
 - Tofu, g, protein
 - Tomatoes, pcs, vegetables
+- Trout fillet, g, protein
 - Tuna (canned), g, pantry
+- Tuna steak, g, protein
 - Turkey breast slices, g, protein
 - Turkey breast, g, protein
 - Turkey mince, g, protein
+- Vinegar, ml, spices
 - Walnuts, g, pantry
 - White beans (canned), g, pantry
 - White rice, g, grains
 - Whole-grain bread, pcs, grains
+- Whole-wheat noodles, g, grains
 - Whole-wheat pasta, g, grains
 - Whole-wheat tortillas, pcs, grains
 - Zucchini, pcs, vegetables

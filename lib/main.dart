@@ -95,7 +95,7 @@ class _SarciniAppState extends State<SarciniApp> {
           journey: journey,
         );
         return CupertinoApp(
-          title: 'Vita',
+          title: 'PulsUp',
           debugShowCheckedModeBanner: false,
           locale: const Locale('en'),
           supportedLocales: const [Locale('en')],

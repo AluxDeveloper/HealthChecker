@@ -5,6 +5,7 @@ import '../services/settings_store.dart';
 import '../theme/health.dart';
 import '../widgets/sheets.dart';
 import '../services/haptics.dart';
+import '../widgets/glass.dart';
 
 /// Datele corpului: din ele, modelul recomandă caloriile și proteinele.
 /// Fiecare schimbare se salvează imediat.
@@ -65,7 +66,7 @@ class BodyProfileScreen extends StatelessWidget {
                       padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
                       child: SizedBox(
                         width: double.infinity,
-                        child: CupertinoSlidingSegmentedControl<Sex>(
+                        child: GlassSegmentedControl<Sex>(
                           groupValue: b.sex,
                           onValueChanged: (v) => _set(
                             (b) => b.copyWith(sex: v ?? Sex.unspecified),

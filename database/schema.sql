@@ -35,7 +35,7 @@ CREATE OR REPLACE FUNCTION task_expires_at(
   due_at timestamptz,
   deleted_at timestamptz
 ) RETURNS timestamptz
-LANGUAGE sql IMMUTABLE AS $$
+LANGUAGE sql IMMUTABLE SET search_path = '' AS $$
   SELECT LEAST(due_at, deleted_at) + interval '72 hours'
 $$;
 

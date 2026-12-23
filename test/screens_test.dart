@@ -4,6 +4,9 @@ import 'package:sarcini/companion/orb.dart';
 import 'package:sarcini/data/foods.dart';
 import 'package:sarcini/data/recipes.dart';
 import 'package:sarcini/main.dart';
+import 'package:sarcini/widgets/glass.dart';
+import 'package:sarcini/screens/progress_screen.dart';
+import 'package:sarcini/models/allergen.dart';
 import 'package:sarcini/models/diet.dart';
 import 'package:sarcini/models/journey.dart';
 import 'package:sarcini/models/nutrition.dart';
@@ -11,8 +14,10 @@ import 'package:sarcini/models/settings.dart';
 import 'package:sarcini/screens/breathe_screen.dart';
 import 'package:sarcini/screens/diet_setup_screen.dart';
 import 'package:sarcini/screens/meals_screen.dart';
+import 'package:sarcini/screens/settings_screen.dart';
 import 'package:sarcini/screens/today_screen.dart';
 import 'package:sarcini/services/journey_store.dart';
+import 'package:sarcini/services/my_kitchen.dart';
 import 'package:sarcini/services/plan_store.dart';
 import 'package:sarcini/services/settings_store.dart';
 import 'package:sarcini/services/task_store.dart';
@@ -28,8 +33,9 @@ void main() {
 
   setUpAll(loadFonts);
 
-  setUp(() {
+  setUp(() async {
     SharedPreferences.setMockInitialValues({});
+    await MyKitchen.load();
     tasks = TaskStore(notifier: FakeNotifier());
     settings = SettingsStore(
       const AppSettings(userName: 'Ana', onboarded: true),
@@ -78,10 +84,8 @@ void main() {
     }
   }
 
-  Finder tab(String label) => find.descendant(
-    of: find.byType(CupertinoTabBar),
-    matching: find.text(label),
-  );
+  Finder tab(String label) =>
+      find.descendant(of: find.byType(GlassTabBar), matching: find.text(label));
 
   Finder scrollOf(Finder screen) =>
       find.descendant(of: screen, matching: find.byType(Scrollable)).first;
@@ -167,12 +171,22 @@ void main() {
     await tester.pumpAndSettle();
     await tapAsync(tester, find.text('Generate diet plan'));
 
+    // Prima dată: ce nu-ți place și alergiile, apoi planul.
+    expect(find.text('What don’t you like?'), findsOneWidget);
+    await tester.tap(find.text('Fish'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Banana chia oatmeal'));
+    await tester.pumpAndSettle();
+    await tapAsync(tester, find.text('Create my plan'));
+    expect(Recipes.allergens, {Allergen.fish});
+    expect(Recipes.isHidden('coach-banana-chia-oatmeal'), isTrue);
+
     expect(settings.value.calorieTarget, 2200);
     expect(settings.value.proteinGoal, 120);
     expect(settings.value.diet.structure.slots, hasLength(4));
     expect(plan.plannedMeals(), 28);
     // Planul: ziua de azi, cu ținta și mesele ei.
-    expect(find.textContaining(' / 2,200 kcal'), findsOneWidget);
+    expect(find.text('Target 2,200 kcal'), findsOneWidget);
 
     // Schimbi prânzul de azi cu altă opțiune.
     final today = DateTime.now();
@@ -189,7 +203,7 @@ void main() {
     expect(after, hasLength(4));
     expect(after.values.map((m) => m.recipeId).toSet(), isNot(before));
 
-    await tester.tap(find.text('Mark eaten').first);
+    await tester.tap(find.bySemanticsLabel('Mark eaten').first);
     await tester.pumpAndSettle();
     expect(plan.menuOn(today).where((m) => m.$2.eaten), hasLength(1));
 
@@ -254,6 +268,11 @@ void main() {
     await pumpApp(tester);
     await tester.tap(tab('Settings'));
     await tester.pumpAndSettle();
+    await tester.drag(
+      scrollOf(find.byType(SettingsScreen)),
+      const Offset(0, -250),
+    );
+    await tester.pumpAndSettle();
     await tester.ensureVisible(find.text('Dark'));
     await tester.pumpAndSettle();
     await tapAsync(tester, find.text('Dark'));
@@ -268,13 +287,51 @@ void main() {
     );
   });
 
+  testWidgets('Progress: zi aleasă, luna, mâncare și insigne', (tester) async {
+    await pumpApp(tester);
+    await tester.tap(tab('Progress'));
+    await tester.pumpAndSettle();
+
+    // o zi din săptămână: titlul devine ziua, a doua atingere revine
+    final todayBar = find.bySemanticsLabel(RegExp(r', no balance$')).last;
+    await tester.tap(todayBar);
+    await tester.pumpAndSettle();
+    expect(find.text('Your week starts here'), findsNothing);
+    await tester.tap(todayBar);
+    await tester.pumpAndSettle();
+    expect(find.text('Your week starts here'), findsOneWidget);
+
+    // luna: calendarul
+    await tester.tap(find.text('Month'));
+    await tester.pumpAndSettle();
+    expect(find.text('Active days'), findsOneWidget);
+    expect(find.bySemanticsLabel('Previous month'), findsOneWidget);
+    await tester.tap(find.text('Week'));
+    await tester.pumpAndSettle();
+    expect(find.text('Your week starts here'), findsOneWidget);
+
+    // mâncare: comutatorul Calories / Protein există
+    await scrollProgressTo(tester, find.text('Calories'));
+    await tester.tap(find.text('Protein').last);
+    await tester.pumpAndSettle();
+
+    // o insignă își deschide detaliile
+    await scrollProgressTo(tester, find.text('MILESTONES'));
+    await tester.tap(find.bySemanticsLabel(RegExp(r'^First check-in')));
+    await tester.pumpAndSettle();
+    expect(find.text('Complete your first daily check-in.'), findsWidgets);
+    await tester.tap(find.text('Close'));
+    await tester.pumpAndSettle();
+  });
+
   testWidgets('recenzia săptămânală: pagini, focus, insignă', (tester) async {
     await pumpApp(tester);
     await tester.tap(tab('Progress'));
     await tester.pumpAndSettle();
-    expect(find.text('THIS WEEK'), findsOneWidget);
+    expect(find.text('Week'), findsOneWidget);
     expect(find.text('Your week starts here'), findsOneWidget);
 
+    await scrollProgressTo(tester, find.text('Weekly review'));
     await tester.tap(find.text('Weekly review'));
     await tester.pumpAndSettle();
     expect(find.text('Your week\nin review'), findsOneWidget);
@@ -316,6 +373,7 @@ void main() {
     // Recenzia cu avansare automată
     await tester.tap(tab('Progress'));
     await tester.pump(const Duration(seconds: 1));
+    await scrollProgressTo(tester, find.text('Weekly review'));
     await tester.tap(find.text('Weekly review'));
     // 7 pagini × 6,5 s, avansare automată
     for (var i = 0; i < 200; i++) {
@@ -471,4 +529,19 @@ void main() {
     final tomorrow = DateTime.now().add(const Duration(days: 1));
     expect(plan.mealsOn(tomorrow)[MealSlot.dinner]?.recipeId, 'shakshuka');
   });
+}
+
+/// Derulează pagina Progress până când [target] e pe ecran.
+Future<void> scrollProgressTo(WidgetTester tester, Finder target) async {
+  await tester.scrollUntilVisible(
+    target,
+    250,
+    scrollable: find
+        .descendant(
+          of: find.byType(ProgressScreen),
+          matching: find.byType(Scrollable),
+        )
+        .first,
+  );
+  await tester.pumpAndSettle();
 }

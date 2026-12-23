@@ -4,6 +4,7 @@ import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sarcini/main.dart';
+import 'package:sarcini/widgets/glass.dart';
 import 'package:sarcini/models/task.dart';
 import 'package:sarcini/services/journey_store.dart';
 import 'package:sarcini/services/notification_service.dart';
@@ -99,7 +100,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(
       find.descendant(
-        of: find.byType(CupertinoTabBar),
+        of: find.byType(GlassTabBar),
         matching: find.text('Tasks'),
       ),
     );
@@ -230,6 +231,9 @@ void main() {
   });
 
   testWidgets('intro-ul cu inima duce la ecranul Today', (tester) async {
+    tester.view.physicalSize = const Size(1179, 2556); // iPhone 15/16
+    tester.view.devicePixelRatio = 3;
+    addTearDown(tester.view.reset);
     tester.platformDispatcher.accessibilityFeaturesTestValue =
         const FakeAccessibilityFeatures(disableAnimations: true);
     addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);

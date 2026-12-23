@@ -1,8 +1,7 @@
 import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:flutter/services.dart';
 
-import '../theme/health.dart';
-import '../widgets/vita_logo.dart';
+import '../widgets/pulsup_logo.dart';
 import '../widgets/heartbeat.dart';
 import '../services/haptics.dart';
 
@@ -90,24 +89,28 @@ class _SplashScreenState extends State<SplashScreen>
 
   @override
   Widget build(BuildContext context) {
-    // Turcoazul sferei Vita (logo-ul).
-    const crimson = VitaLogoPainter.mint;
+    // Roșul pulsului din logo.
+    const crimson = PulsUpLogoPainter.red;
     const white = CupertinoColors.white;
 
-    // fundal bleumarin în ambele moduri → text alb în bara de stare
+    // fundal negru în ambele moduri → text alb în bara de stare
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle.light,
       child: CupertinoPageScaffold(
-        backgroundColor: HealthColors.navy,
+        backgroundColor: const Color(0xFF000000),
         child: SizedBox.expand(
           child: Stack(
             alignment: Alignment.center,
             children: [
-              // gradient bleumarin + strălucire roșie difuză în spatele inimii
+              // gradient negru + strălucire roșie difuză în spatele logo-ului
               const Positioned.fill(
                 child: DecoratedBox(
                   decoration: BoxDecoration(
-                    gradient: HealthColors.navyGradient,
+                    gradient: LinearGradient(
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                      colors: PulsUpLogoPainter.black,
+                    ),
                   ),
                 ),
               ),
@@ -140,7 +143,7 @@ class _SplashScreenState extends State<SplashScreen>
                           scale: _heartIn,
                           child: ScaleTransition(
                             scale: heartbeatCurve.animate(_beat),
-                            child: const VitaLogo(size: 128),
+                            child: const PulsUpLogo(size: 128),
                           ),
                         ),
                       ],
@@ -154,7 +157,7 @@ class _SplashScreenState extends State<SplashScreen>
                       builder: (context, _) => CustomPaint(
                         painter: EcgPainter(
                           progress: _ecg.value,
-                          color: HealthColors.ecgBlue,
+                          color: PulsUpLogoPainter.red,
                         ),
                       ),
                     ),
@@ -170,7 +173,7 @@ class _SplashScreenState extends State<SplashScreen>
                       child: Column(
                         children: [
                           Text(
-                            'Vita',
+                            'PulsUp',
                             style: TextStyle(
                               fontSize: 34,
                               fontWeight: FontWeight.w700,

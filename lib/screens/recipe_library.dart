@@ -15,11 +15,12 @@ import '../widgets/flair.dart';
 import '../widgets/sheets.dart';
 import 'recipe_editor_screen.dart';
 
-enum _Filter { all, breakfast, lunch, dinner, snack, mine }
+enum _Filter { all, recommended, breakfast, lunch, dinner, snack, mine }
 
 extension on _Filter {
   String get label => switch (this) {
     _Filter.all => 'All',
+    _Filter.recommended => 'Recommended',
     _Filter.breakfast => 'Breakfast',
     _Filter.lunch => 'Lunch',
     _Filter.dinner => 'Dinner',
@@ -29,6 +30,7 @@ extension on _Filter {
 
   bool matches(Recipe r) => switch (this) {
     _Filter.all => true,
+    _Filter.recommended => r.recommended,
     _Filter.breakfast => r.slots.contains(MealSlot.breakfast),
     _Filter.lunch => r.slots.contains(MealSlot.lunch),
     _Filter.dinner => r.slots.contains(MealSlot.dinner),
@@ -113,6 +115,7 @@ class _RecipeLibraryState extends State<RecipeLibrary> {
             .toList()
           ..sort((a, b) {
             if (a.custom != b.custom) return a.custom ? -1 : 1;
+            if (a.recommended != b.recommended) return a.recommended ? -1 : 1;
             return a.name.compareTo(b.name);
           });
 
@@ -292,6 +295,13 @@ class _RecipeRow extends StatelessWidget {
                   ].join(' · '),
                   style: TextStyle(fontSize: 12.5, color: secondary),
                 ),
+                if (r.recommended) ...[
+                  const SizedBox(height: 5),
+                  Tag(
+                    'Recommended',
+                    color: HealthColors.teal.resolveFrom(context),
+                  ),
+                ],
               ],
             ),
           ),
@@ -655,6 +665,17 @@ class _RecipePreview extends StatelessWidget {
                           color: label,
                         ),
                       ),
+                      if (r.recommended)
+                        Align(
+                          alignment: Alignment.centerLeft,
+                          child: Padding(
+                            padding: const EdgeInsets.only(top: 8),
+                            child: Tag(
+                              'Recommended',
+                              color: HealthColors.teal.resolveFrom(context),
+                            ),
+                          ),
+                        ),
                       if (r.custom)
                         Align(
                           alignment: Alignment.centerLeft,

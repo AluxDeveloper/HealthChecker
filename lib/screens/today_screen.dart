@@ -21,6 +21,7 @@ import 'home_shell.dart';
 import 'task_editor_sheet.dart';
 import 'week_wrapped.dart';
 import '../services/haptics.dart';
+import '../widgets/glass.dart';
 
 /// Culorile scalei de dispoziție (de la greu la foarte bine), sobre.
 const moodColors = [
@@ -226,6 +227,7 @@ class _TodayScreenState extends State<TodayScreen> {
                   ],
                 ),
               ),
+              const TabBarSpace(extra: 0),
             ],
           );
         },
@@ -510,7 +512,7 @@ class _TodayScreenState extends State<TodayScreen> {
           const SizedBox(height: 6),
           SizedBox(
             width: double.infinity,
-            child: CupertinoSlidingSegmentedControl<int>(
+            child: GlassSegmentedControl<int>(
               groupValue: _energy,
               onValueChanged: (v) => setState(() => _energy = v ?? 2),
               children: const {

@@ -360,6 +360,10 @@ class _MealOptionsState extends State<_MealOptions> {
                                         const SizedBox(height: 6),
                                         Tag('My recipe', color: secondary),
                                       ],
+                                      if (o.recipe.recommended) ...[
+                                        const SizedBox(height: 6),
+                                        Tag('Recommended', color: teal),
+                                      ],
                                     ],
                                   ),
                                 ),

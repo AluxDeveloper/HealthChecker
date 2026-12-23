@@ -1,4 +1,4 @@
-// Generează iconițele aplicației din logo-ul Vita.
+// Generează iconițele aplicației din logo-ul PulsUp.
 //   flutter test tool/render_icons_test.dart
 //   python3 tool/make_icons.py
 import 'dart:io';
@@ -6,7 +6,7 @@ import 'dart:ui' as ui;
 
 import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:sarcini/widgets/vita_logo.dart';
+import 'package:sarcini/widgets/pulsup_logo.dart';
 
 Future<void> _render(String path, int px, CustomPainter painter) async {
   final rec = ui.PictureRecorder();
@@ -20,8 +20,11 @@ Future<void> _render(String path, int px, CustomPainter painter) async {
 
 class _Background extends CustomPainter {
   @override
-  void paint(Canvas canvas, Size size) =>
-      VitaLogoPainter.paintBackground(canvas, Offset.zero & size, rounded: false);
+  void paint(Canvas canvas, Size size) => PulsUpLogoPainter.paintBackground(
+    canvas,
+    Offset.zero & size,
+    rounded: false,
+  );
 
   @override
   bool shouldRepaint(_) => false;
@@ -30,13 +33,22 @@ class _Background extends CustomPainter {
 void main() {
   test('render icons', () async {
     const out = 'tool/icons';
-    await _render('$out/vita_square.png', 1024,
-        const VitaLogoPainter(background: LogoBackground.square));
-    await _render('$out/vita_rounded.png', 1024,
-        const VitaLogoPainter(background: LogoBackground.rounded));
-    // Android adaptiv: sfera în zona sigură (66 din 108 dp).
-    await _render('$out/vita_foreground.png', 1024,
-        const VitaLogoPainter(background: LogoBackground.none, orbScale: 0.72));
-    await _render('$out/vita_background.png', 1024, _Background());
+    await _render(
+      '$out/pulsup_square.png',
+      1024,
+      const PulsUpLogoPainter(background: LogoBackground.square),
+    );
+    await _render(
+      '$out/pulsup_rounded.png',
+      1024,
+      const PulsUpLogoPainter(background: LogoBackground.rounded),
+    );
+    // Android adaptiv: pulsul în zona sigură (66 din 108 dp).
+    await _render(
+      '$out/pulsup_foreground.png',
+      1024,
+      const PulsUpLogoPainter(background: LogoBackground.none, scale: 0.66),
+    );
+    await _render('$out/pulsup_background.png', 1024, _Background());
   });
 }
